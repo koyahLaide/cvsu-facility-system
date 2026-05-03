@@ -4,32 +4,33 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from '@/components/ui/select'
-import { Loader2, ArrowLeft } from 'lucide-react'
+import { Loader2, AlertCircle } from 'lucide-react'
 
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
-  confirmPassword: z.string().min(6, 'Please confirm your password'),
-  role: z.enum(['STUDENT', 'SCHOOL_EMPLOYEE', 'PROFESSOR', 'GSO']),
+  confirmPassword: z.string(),
   studentId: z.string().optional(),
   employeeId: z.string().optional(),
-  phone: z.string().optional()
+  departmentId: z.string().optional(),
+  role: z.enum(['STUDENT', 'FACULTY'])
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
-  path: ["confirmPassword"]
+  path: ['confirmPassword']
 })
 
 type RegisterFormData = z.infer<typeof registerSchema>
@@ -38,24 +39,32 @@ interface RegisterFormProps {
   onToggleForm: () => void
 }
 
-const roleOptions = [
-  { value: 'STUDENT', label: 'Student', description: 'Submit and track facility reports' },
-  { value: 'SCHOOL_EMPLOYEE', label: 'School Employee', description: 'Staff member of the university' },
-  { value: 'PROFESSOR', label: 'Professor', description: 'Faculty member who can review and forward reports' },
-  { value: 'GSO', label: 'GSO Staff', description: 'General Services Office personnel' }
-]
-
 export function RegisterForm({ onToggleForm }: RegisterFormProps) {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-  const [selectedRole, setSelectedRole] = useState<string>('')
+  const [selectedRole, setSelectedRole] = useState<'STUDENT' | 'FACULTY'>('STUDENT')
+
+  // Fetch departments from API
+  const { data: departments = [], isLoading: isLoadingDepartments, error: departmentsError } = useQuery({
+    queryKey: ['departments'],
+    queryFn: async () => {
+      const response = await fetch('/api/departments')
+      if (!response.ok) {
+        throw new Error('Failed to fetch departments')
+      }
+      return response.json()
+    },
+    staleTime: 5 * 60 * 1000 // Cache for 5 minutes
+  })
+
+  // Filter out GSO from departments
+  const availableDepartments = departments.filter((d: { code: string }) => d.code !== 'GSO')
 
   const {
     register,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors }
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
@@ -64,25 +73,16 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
     }
   })
 
-  const role = watch('role')
-
   const onSubmit = async (data: RegisterFormData) => {
     setIsLoading(true)
     setError(null)
+    setSuccess(false)
 
     try {
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: data.name,
-          email: data.email,
-          password: data.password,
-          role: data.role,
-          studentId: data.studentId,
-          employeeId: data.employeeId,
-          phone: data.phone
-        })
+        body: JSON.stringify(data)
       })
 
       const result = await response.json()
@@ -93,12 +93,9 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
       }
 
       setSuccess(true)
-      
-      // Redirect to login after 2 seconds
       setTimeout(() => {
         onToggleForm()
       }, 2000)
-
     } catch {
       setError('An error occurred. Please try again.')
     } finally {
@@ -109,17 +106,12 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
   if (success) {
     return (
       <Card className="w-full max-w-md mx-auto">
-        <CardContent className="pt-6">
-          <div className="text-center space-y-4">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto">
-              <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-semibold">Account Created!</h3>
-            <p className="text-muted-foreground">Redirecting to login...</p>
-          </div>
-        </CardContent>
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl font-bold text-green-600">Registration Successful!</CardTitle>
+          <CardDescription>
+            You can now sign in with your credentials.
+          </CardDescription>
+        </CardHeader>
       </Card>
     )
   }
@@ -134,7 +126,7 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
         </div>
         <CardTitle className="text-2xl font-bold">Create Account</CardTitle>
         <CardDescription>
-          Register for CvSU Facility Services
+          Register to submit facility maintenance requests
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -146,10 +138,28 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
           )}
 
           <div className="space-y-2">
+            <Label htmlFor="role">I am a</Label>
+            <Select
+              value={selectedRole}
+              onValueChange={(value: 'STUDENT' | 'FACULTY') => {
+                setSelectedRole(value)
+                setValue('role', value)
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select your role" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="STUDENT">Student</SelectItem>
+                <SelectItem value="FACULTY">Faculty</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
             <Label htmlFor="name">Full Name</Label>
             <Input
               id="name"
-              type="text"
               placeholder="Juan Dela Cruz"
               {...register('name')}
               disabled={isLoading}
@@ -173,75 +183,58 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
             )}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="role">I am a...</Label>
-            <Select 
-              onValueChange={(value) => {
-                setValue('role', value as RegisterFormData['role'])
-                setSelectedRole(value)
-              }}
-              defaultValue="STUDENT"
-              disabled={isLoading}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select your role" />
-              </SelectTrigger>
-              <SelectContent>
-                {roleOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {selectedRole && (
-              <p className="text-xs text-muted-foreground">
-                {roleOptions.find(o => o.value === selectedRole)?.description}
-              </p>
-            )}
-          </div>
-
-          {role === 'STUDENT' && (
+          {selectedRole === 'STUDENT' && (
             <div className="space-y-2">
               <Label htmlFor="studentId">Student ID</Label>
               <Input
                 id="studentId"
-                type="text"
-                placeholder="e.g., 2023-12345"
+                placeholder="2021-00001"
                 {...register('studentId')}
                 disabled={isLoading}
               />
-              {errors.studentId && (
-                <p className="text-sm text-destructive">{errors.studentId.message}</p>
-              )}
             </div>
           )}
 
-          {(role === 'SCHOOL_EMPLOYEE' || role === 'PROFESSOR') && (
+          {selectedRole === 'FACULTY' && (
             <div className="space-y-2">
               <Label htmlFor="employeeId">Employee ID</Label>
               <Input
                 id="employeeId"
-                type="text"
-                placeholder="e.g., EMP-12345"
+                placeholder="FAC001"
                 {...register('employeeId')}
                 disabled={isLoading}
               />
-              {errors.employeeId && (
-                <p className="text-sm text-destructive">{errors.employeeId.message}</p>
-              )}
             </div>
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="phone">Phone Number (Optional)</Label>
-            <Input
-              id="phone"
-              type="tel"
-              placeholder="e.g., 09123456789"
-              {...register('phone')}
-              disabled={isLoading}
-            />
+            <Label htmlFor="departmentId">Department</Label>
+            {departmentsError ? (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  Failed to load departments. Please refresh the page.
+                </AlertDescription>
+              </Alert>
+            ) : isLoadingDepartments ? (
+              <div className="flex items-center gap-2 p-3 border rounded-md bg-muted">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading departments...</span>
+              </div>
+            ) : (
+              <Select onValueChange={(value) => setValue('departmentId', value)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select your department" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableDepartments.map((dept: { id: string; name: string; code: string }) => (
+                    <SelectItem key={dept.id} value={dept.id}>
+                      {dept.name} ({dept.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -272,21 +265,22 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
             )}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isLoading}>
+          <Button type="submit" className="w-full" disabled={isLoading || isLoadingDepartments}>
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Create Account
           </Button>
 
-          <Button
-            type="button"
-            variant="ghost"
-            className="w-full"
-            onClick={onToggleForm}
-            disabled={isLoading}
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Login
-          </Button>
+          <div className="text-center text-sm">
+            <span className="text-muted-foreground">Already have an account? </span>
+            <Button
+              type="button"
+              variant="link"
+              className="p-0 h-auto"
+              onClick={onToggleForm}
+            >
+              Sign in
+            </Button>
+          </div>
         </form>
       </CardContent>
     </Card>
