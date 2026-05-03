@@ -1,0 +1,98 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/db'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { ReportStatus } from '@prisma/client'
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const { id } = await params
+    const body = await request.json()
+    const { status, notes, assignedToId } = body
+
+    if (!Object.values(ReportStatus).includes(status)) {
+      return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
+    }
+
+    // Get current report
+    const currentReport = await prisma.report.findUnique({
+      where: { id }
+    })
+
+    if (!currentReport) {
+      return NextResponse.json({ error: 'Report not found' }, { status: 404 })
+    }
+
+    // Check permissions - Only GSO_STAFF and ADMIN can update status
+    if (session.user.role !== 'GSO_STAFF' && session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden - Only GSO staff can update status' }, { status: 403 })
+    }
+
+    // Update report status
+    const updateData: Record<string, unknown> = {
+      status,
+      statusHistory: {
+        create: {
+          status,
+          notes,
+          changedById: session.user.id
+        }
+      }
+    }
+
+    if (assignedToId) {
+      updateData.assignedToId = assignedToId
+    }
+
+    if (status === 'RESOLVED') {
+      updateData.resolvedAt = new Date()
+    }
+
+    if (status === 'CLOSED') {
+      updateData.closedAt = new Date()
+    }
+
+    const report = await prisma.report.update({
+      where: { id },
+      data: updateData,
+      include: {
+        department: true,
+        statusHistory: {
+          include: {
+            changedBy: { select: { id: true, name: true, role: true } }
+          },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    })
+
+    // Create notification for reporter if not anonymous
+    if (currentReport.reporterId) {
+      await prisma.notification.create({
+        data: {
+          title: 'Report Status Updated',
+          message: `Your report "${currentReport.title}" status has been updated to ${status}.`,
+          type: 'REPORT_UPDATE',
+          userId: currentReport.reporterId,
+          reportId: id
+        }
+      })
+    }
+
+    return NextResponse.json(report)
+  } catch (error) {
+    console.error('Error updating report status:', error)
+    return NextResponse.json(
+      { error: 'Failed to update report status' },
+      { status: 500 }
+    )
+  }
+}

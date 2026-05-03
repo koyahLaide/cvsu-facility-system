@@ -1,0 +1,255 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User roles in the system
+enum UserRole {
+  STUDENT
+  FACULTY
+  GSO_STAFF
+  ADMIN
+}
+
+// Report status workflow
+enum ReportStatus {
+  SUBMITTED
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+  CLOSED
+}
+
+// Priority levels
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+// Category of maintenance issues
+enum Category {
+  ELECTRICAL
+  PLUMBING
+  STRUCTURAL
+  CLEANING
+  LANDSCAPING
+  HVAC
+  SAFETY
+  OBSTRUCTION
+  FURNITURE
+  EQUIPMENT
+  OTHER
+}
+
+// Departments in CvSU
+model Department {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  code        String   @unique
+  description String?
+  location    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  users    User[]
+  reports  Report[]
+}
+
+// Users - Students, Faculty, GSO Staff, Admins
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  password     String
+  name         String
+  role         UserRole @default(STUDENT)
+  studentId    String?  // Student number if student
+  employeeId   String?  // Employee ID if faculty/staff
+  phone        String?
+  avatar       String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  reports      Report[]
+  assignedReports Report[] @relation("AssignedReports")
+  comments     Comment[]
+  notifications Notification[]
+  auditLogs    AuditLog[]
+  statusChanges StatusHistory[]
+  feedbacks    Feedback[]
+}
+
+// Main Report/Ticket model
+model Report {
+  id              String       @id @default(cuid())
+  ticketNumber    String       @unique // Format: CvSU-YYYY-MM-XXXX
+  title           String
+  description     String
+  category        Category     @default(OTHER)
+  priority        Priority     @default(MEDIUM)
+  status          ReportStatus @default(SUBMITTED)
+  
+  // Location details
+  building        String?
+  room            String?
+  floor           String?
+  specificLocation String?
+  
+  // Anonymous reporting
+  isAnonymous     Boolean      @default(false)
+  reporterName    String?      // For anonymous, this is null or "Anonymous"
+  reporterContact String?      // Optional contact for follow-up
+  
+  // Timestamps
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  resolvedAt      DateTime?
+  closedAt        DateTime?
+  
+  // Estimated and actual resolution
+  estimatedResolution DateTime?
+  
+  // Relations
+  reporterId      String?
+  reporter        User?        @relation(fields: [reporterId], references: [id])
+  
+  departmentId    String
+  department      Department   @relation(fields: [departmentId], references: [id])
+  
+  // GSO assignment
+  assignedToId    String?
+  assignedTo      User?        @relation("AssignedReports", fields: [assignedToId], references: [id])
+  
+  // Images/Evidence
+  images          Image[]
+  
+  // Comments and updates
+  comments        Comment[]
+  
+  // Status history
+  statusHistory   StatusHistory[]
+  
+  // Notifications
+  notifications   Notification[]
+  
+  // Feedback
+  feedback        Feedback?
+}
+
+// Images attached to reports
+model Image {
+  id        String   @id @default(cuid())
+  url       String
+  caption   String?
+  reportId  String
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+// Comments and updates on reports
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  isInternal Boolean @default(false) // Internal notes only visible to staff
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  reportId  String
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+}
+
+// Status change history
+model StatusHistory {
+  id          String       @id @default(cuid())
+  status      ReportStatus
+  notes       String?
+  createdAt   DateTime     @default(now())
+  
+  reportId    String
+  report      Report       @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  
+  changedById String
+  changedBy   User         @relation(fields: [changedById], references: [id])
+}
+
+// Notifications for users
+model Notification {
+  id          String   @id @default(cuid())
+  title       String
+  message     String
+  type        String   // "REPORT_UPDATE", "NEW_REPORT", "ASSIGNMENT", etc.
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  
+  reportId    String?
+  report      Report?  @relation(fields: [reportId], references: [id])
+}
+
+// Audit log for tracking actions
+model AuditLog {
+  id          String   @id @default(cuid())
+  action      String
+  details     String?
+  createdAt   DateTime @default(now())
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  
+  reportId    String?
+}
+
+// Chatbot conversation sessions
+model ChatSession {
+  id          String   @id @default(cuid())
+  sessionId   String   @unique
+  messages    ChatMessage[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ChatMessage {
+  id          String   @id @default(cuid())
+  content     String
+  isBot       Boolean
+  createdAt   DateTime @default(now())
+  
+  sessionId   String
+  session     ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+// Feedback for GSO response time and service quality
+model Feedback {
+  id              String   @id @default(cuid())
+  rating          Int      // 1-5 stars
+  responseTime    Int      // 1-5 stars for response speed
+  serviceQuality  Int      // 1-5 stars for service quality
+  comment         String?
+  createdAt       DateTime @default(now())
+  
+  // Relations
+  reportId        String   @unique
+  report          Report   @relation(fields: [reportId], references: [id])
+  
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+}
