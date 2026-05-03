@@ -4,91 +4,108 @@ import bcrypt from 'bcryptjs'
 const prisma = new PrismaClient()
 
 async function main() {
-  // Create departments
-  const departments = await Promise.all([
-    prisma.department.upsert({
-      where: { code: 'CEIT' },
-      update: {},
-      create: {
-        name: 'College of Engineering and Information Technology',
-        code: 'CEIT',
-        description: 'College of Engineering and Information Technology',
-        location: 'CEIT Building'
-      }
-    }),
-    prisma.department.upsert({
-      where: { code: 'CAS' },
-      update: {},
-      create: {
-        name: 'College of Arts and Sciences',
-        code: 'CAS',
-        description: 'College of Arts and Sciences',
-        location: 'CAS Building'
-      }
-    }),
-    prisma.department.upsert({
-      where: { code: 'CBA' },
-      update: {},
-      create: {
-        name: 'College of Business Administration',
-        code: 'CBA',
-        description: 'College of Business Administration',
-        location: 'CBA Building'
-      }
-    }),
-    prisma.department.upsert({
-      where: { code: 'COE' },
-      update: {},
-      create: {
-        name: 'College of Education',
-        code: 'COE',
-        description: 'College of Education',
-        location: 'COE Building'
-      }
-    }),
-    prisma.department.upsert({
-      where: { code: 'COT' },
-      update: {},
-      create: {
-        name: 'College of Technology',
-        code: 'COT',
-        description: 'College of Technology',
-        location: 'COT Building'
-      }
-    }),
-    prisma.department.upsert({
-      where: { code: 'GSO' },
-      update: {},
-      create: {
-        name: 'General Services Office',
-        code: 'GSO',
-        description: 'General Services Office - Handles all facility maintenance and services',
-        location: 'GSO Building'
-      }
-    }),
-    prisma.department.upsert({
-      where: { code: 'CON' },
-      update: {},
-      create: {
-        name: 'College of Nursing',
-        code: 'CON',
-        description: 'College of Nursing',
-        location: 'CON Building'
-      }
-    }),
-    prisma.department.upsert({
-      where: { code: 'CAF' },
-      update: {},
-      create: {
-        name: 'College of Agriculture',
-        code: 'CAF',
-        description: 'College of Agriculture, Forestry and Environmental Science',
-        location: 'CAF Building'
-      }
-    })
-  ])
+  console.log('Starting seed...')
+  
+  // Create departments one by one (not in parallel to avoid prepared statement issues)
+  console.log('Creating departments...')
+  
+  const ceit = await prisma.department.upsert({
+    where: { code: 'CEIT' },
+    update: {},
+    create: {
+      name: 'College of Engineering and Information Technology',
+      code: 'CEIT',
+      description: 'College of Engineering and Information Technology',
+      location: 'CEIT Building'
+    }
+  })
+  console.log('Created:', ceit.code)
 
-  console.log('Departments created:', departments.length)
+  const cas = await prisma.department.upsert({
+    where: { code: 'CAS' },
+    update: {},
+    create: {
+      name: 'College of Arts and Sciences',
+      code: 'CAS',
+      description: 'College of Arts and Sciences',
+      location: 'CAS Building'
+    }
+  })
+  console.log('Created:', cas.code)
+
+  const cba = await prisma.department.upsert({
+    where: { code: 'CBA' },
+    update: {},
+    create: {
+      name: 'College of Business Administration',
+      code: 'CBA',
+      description: 'College of Business Administration',
+      location: 'CBA Building'
+    }
+  })
+  console.log('Created:', cba.code)
+
+  const coe = await prisma.department.upsert({
+    where: { code: 'COE' },
+    update: {},
+    create: {
+      name: 'College of Education',
+      code: 'COE',
+      description: 'College of Education',
+      location: 'COE Building'
+    }
+  })
+  console.log('Created:', coe.code)
+
+  const cot = await prisma.department.upsert({
+    where: { code: 'COT' },
+    update: {},
+    create: {
+      name: 'College of Technology',
+      code: 'COT',
+      description: 'College of Technology',
+      location: 'COT Building'
+    }
+  })
+  console.log('Created:', cot.code)
+
+  const gso = await prisma.department.upsert({
+    where: { code: 'GSO' },
+    update: {},
+    create: {
+      name: 'General Services Office',
+      code: 'GSO',
+      description: 'General Services Office - Handles all facility maintenance and services',
+      location: 'GSO Building'
+    }
+  })
+  console.log('Created:', gso.code)
+
+  const con = await prisma.department.upsert({
+    where: { code: 'CON' },
+    update: {},
+    create: {
+      name: 'College of Nursing',
+      code: 'CON',
+      description: 'College of Nursing',
+      location: 'CON Building'
+    }
+  })
+  console.log('Created:', con.code)
+
+  const caf = await prisma.department.upsert({
+    where: { code: 'CAF' },
+    update: {},
+    create: {
+      name: 'College of Agriculture',
+      code: 'CAF',
+      description: 'College of Agriculture, Forestry and Environmental Science',
+      location: 'CAF Building'
+    }
+  })
+  console.log('Created:', caf.code)
+
+  console.log('Departments created successfully!')
 
   // Hash passwords
   const hashedPassword = await bcrypt.hash('password123', 10)
@@ -107,8 +124,7 @@ async function main() {
   })
   console.log('Admin user created:', admin.email)
 
-  // Create GSO staff - Use GSO_STAFF (not GSO)
-  const gsoDepartment = departments.find(d => d.code === 'GSO')
+  // Create GSO staff
   const gsoStaff1 = await prisma.user.upsert({
     where: { email: 'gso@cvsu.edu.ph' },
     update: {},
@@ -118,7 +134,7 @@ async function main() {
       name: 'GSO Staff',
       role: UserRole.GSO_STAFF,
       employeeId: 'GSO001',
-      departmentId: gsoDepartment?.id
+      departmentId: gso.id
     }
   })
   console.log('GSO staff created:', gsoStaff1.email)
@@ -133,13 +149,12 @@ async function main() {
       name: 'GSO Personnel',
       role: UserRole.GSO_STAFF,
       employeeId: 'GSO002',
-      departmentId: gsoDepartment?.id
+      departmentId: gso.id
     }
   })
   console.log('GSO staff created:', gsoStaff2.email)
 
   // Create sample student users
-  const ceitDepartment = departments.find(d => d.code === 'CEIT')
   const student1 = await prisma.user.upsert({
     where: { email: 'student1@cvsu.edu.ph' },
     update: {},
@@ -149,12 +164,11 @@ async function main() {
       name: 'Pedro Reyes',
       role: UserRole.STUDENT,
       studentId: '2021-00001',
-      departmentId: ceitDepartment?.id
+      departmentId: ceit.id
     }
   })
   console.log('Student user created:', student1.email)
 
-  const casDepartment = departments.find(d => d.code === 'CAS')
   const student2 = await prisma.user.upsert({
     where: { email: 'student2@cvsu.edu.ph' },
     update: {},
@@ -164,12 +178,12 @@ async function main() {
       name: 'Ana Garcia',
       role: UserRole.STUDENT,
       studentId: '2021-00002',
-      departmentId: casDepartment?.id
+      departmentId: cas.id
     }
   })
   console.log('Student user created:', student2.email)
 
-  // Create sample faculty user
+  // Create sample faculty user (can submit reports but doesn't approve)
   const faculty1 = await prisma.user.upsert({
     where: { email: 'faculty@cvsu.edu.ph' },
     update: {},
@@ -179,7 +193,7 @@ async function main() {
       name: 'Engr. Juan Dela Cruz',
       role: UserRole.FACULTY,
       employeeId: 'FAC001',
-      departmentId: ceitDepartment?.id
+      departmentId: ceit.id
     }
   })
   console.log('Faculty user created:', faculty1.email)
