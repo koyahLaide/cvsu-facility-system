@@ -108,7 +108,8 @@ export function GSODashboard() {
     queryFn: async () => {
       const response = await fetch('/api/statistics')
       return response.json()
-    }
+    },
+    enabled: !!session?.user
   })
 
   // Filter reports by status - Reports go DIRECTLY to GSO now

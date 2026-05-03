@@ -11,12 +11,53 @@ import { ReportForm } from '@/components/reports/report-form'
 import { ReportCard } from '@/components/reports/report-card'
 import { ReportDetail } from '@/components/reports/report-detail'
 import { Plus, FileText, Clock, CheckCircle, AlertCircle, Loader2 } from 'lucide-react'
-import { Report, ReportStatus } from '@prisma/client'
 
-interface ReportWithRelations extends Report {
+// Define types locally for client-side use
+type ReportStatus = 'SUBMITTED' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'RESOLVED' | 'REJECTED' | 'CLOSED'
+type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
+type Category = 'ELECTRICAL' | 'PLUMBING' | 'STRUCTURAL' | 'CLEANING' | 'LANDSCAPING' | 'HVAC' | 'SAFETY' | 'OBSTRUCTION' | 'FURNITURE' | 'EQUIPMENT' | 'OTHER'
+
+// Full report interface matching API response
+interface ReportWithRelations {
+  id: string
+  ticketNumber: string
+  title: string
+  description: string
+  category: Category
+  priority: Priority
+  status: ReportStatus
+  isAnonymous: boolean
+  building?: string | null
+  room?: string | null
+  floor?: string | null
+  specificLocation?: string | null
+  createdAt: string
+  resolvedAt?: string | null
   department: { id: string; name: string; code: string }
   reporter?: { id: string; name: string; email: string } | null
   assignedTo?: { id: string; name: string } | null
+  statusHistory?: Array<{
+    id: string
+    status: ReportStatus
+    notes?: string | null
+    createdAt: string
+    changedBy: { id: string; name: string; role: string }
+  }>
+  comments?: Array<{
+    id: string
+    content: string
+    isInternal: boolean
+    createdAt: string
+    author: { id: string; name: string; role: string }
+  }>
+  feedback?: {
+    id: string
+    rating: number
+    responseTime: number
+    serviceQuality: number
+    comment?: string | null
+    createdAt: string
+  } | null
 }
 
 export function StudentDashboard() {
@@ -26,12 +67,16 @@ export function StudentDashboard() {
   const [showReportForm, setShowReportForm] = useState(false)
 
   // Fetch user's reports
-  const { data: reports = [], isLoading } = useQuery({
+  const { data: reports = [], isLoading, refetch } = useQuery({
     queryKey: ['reports'],
     queryFn: async () => {
       const response = await fetch('/api/reports')
+      if (!response.ok) {
+        throw new Error('Failed to fetch reports')
+      }
       return response.json()
-    }
+    },
+    enabled: !!session?.user
   })
 
   // Fetch statistics
@@ -40,14 +85,40 @@ export function StudentDashboard() {
     queryFn: async () => {
       const response = await fetch('/api/statistics')
       return response.json()
-    }
+    },
+    enabled: !!session?.user
   })
 
-  // Filter reports by status
+  // Filter reports by status - Simplified workflow
   const pendingReports = reports.filter((r: ReportWithRelations) => 
-    ['SUBMITTED', 'UNDER_REVIEW', 'FORWARDED_TO_GSO', 'ACKNOWLEDGED', 'IN_PROGRESS'].includes(r.status)
+    ['SUBMITTED', 'ACKNOWLEDGED', 'IN_PROGRESS'].includes(r.status)
   )
   const resolvedReports = reports.filter((r: ReportWithRelations) => r.status === 'RESOLVED')
+
+  // Get role display name
+  const getRoleDisplayName = () => {
+    switch (session?.user?.role) {
+      case 'STUDENT':
+        return 'Student Dashboard'
+      case 'FACULTY':
+        return 'Faculty Dashboard'
+      default:
+        return 'Dashboard'
+    }
+  }
+
+  // Handle viewing report details
+  const handleViewReport = (report: ReportWithRelations) => {
+    setSelectedReport(report)
+  }
+
+  // Handle closing report details and refreshing
+  const handleCloseDetail = (open: boolean) => {
+    if (!open) {
+      setSelectedReport(null)
+      refetch()
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -56,9 +127,7 @@ export function StudentDashboard() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-              <h1 className="text-2xl font-bold">
-                {session?.user?.role === 'SCHOOL_EMPLOYEE' ? 'Employee Dashboard' : 'Student Dashboard'}
-              </h1>
+              <h1 className="text-2xl font-bold">{getRoleDisplayName()}</h1>
               <p className="text-muted-foreground">
                 Welcome, {session?.user?.name}
               </p>
@@ -112,7 +181,7 @@ export function StudentDashboard() {
                   <CardContent>
                     <div className="flex items-center text-sm text-muted-foreground">
                       <Clock className="w-4 h-4 mr-1" />
-                      Awaiting action
+                      With GSO
                     </div>
                   </CardContent>
                 </Card>
@@ -143,6 +212,16 @@ export function StudentDashboard() {
                 </Card>
               </div>
 
+              {/* Info Card */}
+              <Card className="bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800">
+                <CardContent className="py-4">
+                  <p className="text-sm text-blue-800 dark:text-blue-200">
+                    <strong>Note:</strong> Your reports are sent directly to the General Services Office (GSO) for processing. 
+                    You can track the status of your reports in the Track tab.
+                  </p>
+                </CardContent>
+              </Card>
+
               {/* Recent Reports */}
               <Card>
                 <CardHeader>
@@ -168,7 +247,7 @@ export function StudentDashboard() {
                         <ReportCard
                           key={report.id}
                           report={report}
-                          onViewDetails={setSelectedReport}
+                          onViewDetails={handleViewReport}
                         />
                       ))}
                     </div>
@@ -203,7 +282,7 @@ export function StudentDashboard() {
                         <ReportCard
                           key={report.id}
                           report={report}
-                          onViewDetails={setSelectedReport}
+                          onViewDetails={handleViewReport}
                         />
                       ))}
                     </div>
@@ -228,7 +307,7 @@ export function StudentDashboard() {
                   ) : (
                     <div className="space-y-4">
                       {pendingReports.map((report: ReportWithRelations) => (
-                        <Card key={report.id} className="p-4">
+                        <Card key={report.id} className="p-4 cursor-pointer hover:bg-muted/50" onClick={() => handleViewReport(report)}>
                           <div className="flex justify-between items-start">
                             <div>
                               <p className="font-mono text-sm text-muted-foreground">
@@ -256,7 +335,7 @@ export function StudentDashboard() {
       <ReportDetail
         report={selectedReport}
         open={!!selectedReport}
-        onOpenChange={(open) => !open && setSelectedReport(null)}
+        onOpenChange={handleCloseDetail}
       />
     </div>
   )
