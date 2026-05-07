@@ -3,7 +3,6 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import { prisma } from './db'
 import bcrypt from 'bcryptjs'
 
-// Extend the User type to include our custom fields
 declare module 'next-auth' {
   interface Session {
     user: {
@@ -13,14 +12,6 @@ declare module 'next-auth' {
       role: string
       departmentId?: string | null
     }
-  }
-
-  interface User {
-    id: string
-    email: string
-    name: string
-    role: string
-    departmentId?: string | null
   }
 }
 
@@ -41,8 +32,10 @@ export const authOptions: NextAuthOptions = {
         password: { label: 'Password', type: 'password' }
       },
       async authorize(credentials) {
+        console.log('[Auth] Authorizing user:', credentials?.email)
+        
         if (!credentials?.email || !credentials?.password) {
-          console.log('Missing credentials')
+          console.log('[Auth] Missing credentials')
           return null
         }
 
@@ -51,10 +44,10 @@ export const authOptions: NextAuthOptions = {
           include: { department: true }
         })
 
-        console.log('Found user:', user ? user.email : 'not found')
+        console.log('[Auth] User found:', user ? { id: user.id, email: user.email, role: user.role, isActive: user.isActive } : 'Not found')
 
         if (!user || !user.isActive) {
-          console.log('User not found or inactive')
+          console.log('[Auth] User not found or inactive')
           return null
         }
 
@@ -63,13 +56,13 @@ export const authOptions: NextAuthOptions = {
           user.password
         )
 
-        console.log('Password match:', passwordMatch)
+        console.log('[Auth] Password match:', passwordMatch)
 
         if (!passwordMatch) {
           return null
         }
 
-        // Return user object with all required fields
+        console.log('[Auth] Authorization successful for:', user.email)
         return {
           id: user.id,
           email: user.email,
@@ -81,28 +74,21 @@ export const authOptions: NextAuthOptions = {
     })
   ],
   callbacks: {
-    async jwt({ token, user, trigger, session }) {
-      // Initial sign in - user is available
+    async jwt({ token, user }) {
+      console.log('[Auth JWT] Callback - user:', user ? 'present' : 'not present')
       if (user) {
-        console.log('JWT callback - user:', user.email, 'role:', user.role)
         token.id = user.id
-        token.role = user.role
-        token.departmentId = user.departmentId
+        token.role = (user as unknown as { role: string }).role
+        token.departmentId = (user as unknown as { departmentId?: string | null }).departmentId
       }
-      
-      // Handle session update
-      if (trigger === 'update' && session) {
-        token = { ...token, ...session }
-      }
-      
       return token
     },
     async session({ session, token }) {
+      console.log('[Auth Session] Callback - token:', token ? 'present' : 'not present')
       if (session.user) {
-        console.log('Session callback - setting user.id:', token.id)
-        session.user.id = token.id as string
-        session.user.role = token.role as string
-        session.user.departmentId = token.departmentId as string | null
+        session.user.id = token.id
+        session.user.role = token.role
+        session.user.departmentId = token.departmentId
       }
       return session
     }
@@ -115,5 +101,36 @@ export const authOptions: NextAuthOptions = {
     maxAge: 30 * 24 * 60 * 60 // 30 days
   },
   secret: process.env.NEXTAUTH_SECRET || 'cvsu-facility-services-secret-key-2024',
-  debug: true // Enable debug mode
+  cookies: {
+    sessionToken: {
+      name: `next-auth.session-token`,
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: false, // Set to true in production with HTTPS
+        // Ensure cookie works in various environments
+        domain: undefined // Let browser determine domain
+      }
+    },
+    callbackUrl: {
+      name: `next-auth.callback-url`,
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: false
+      }
+    },
+    csrfToken: {
+      name: `next-auth.csrf-token`,
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: false
+      }
+    }
+  },
+  debug: true
 }

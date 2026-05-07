@@ -1,4 +1,6 @@
-import { PrismaClient } from '@prisma/client'
+// Workaround for Turbopack + Prisma compatibility issue
+// Import from the generated client directly
+import { PrismaClient } from '../../node_modules/.prisma/client'
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined

@@ -36,12 +36,109 @@ Be friendly, helpful, and concise. If users ask about specific reports, remind t
 
 Respond in English but you can understand Filipino/Tagalog if the user speaks in that language.`
 
+// Pre-defined responses for quick actions
+const QUICK_RESPONSES: Record<string, string> = {
+  "how do i submit a report?": `To submit a report, follow these steps:
+
+1. **Log in** to your CvSU Facility Services account
+2. Click the **"Submit Report"** button on your dashboard
+3. Fill in the required information:
+   • Select the **category** (Electrical, Plumbing, etc.)
+   • Choose the **department** and **location**
+   • Provide a detailed **description** of the issue
+   • Set the **priority level** (Low, Medium, High, Urgent)
+   • Optionally upload **photos** of the issue
+4. Choose whether to submit **anonymously** or with your identity
+5. Click **"Submit"** to send your report
+
+You'll receive a unique ticket number (e.g., CvSU-2024-01-0001) to track your report's progress.`,
+
+  "can i report anonymously?": `Yes! You can submit reports anonymously for privacy.
+
+When filling out the report form, you'll see an **"Submit Anonymously"** option. Check this box to hide your identity from the review process.
+
+**Important notes:**
+• Your report will still be processed the same way
+• GSO staff will still address the issue
+• You won't be identified in any communications
+• You can still track your report using the ticket number
+
+This feature ensures students and staff can report issues without fear of repercussions.`,
+
+  "how do i track my report?": `You can track your report's progress in several ways:
+
+**Through Your Dashboard:**
+1. Log in to your account
+2. Go to **"My Reports"** section
+3. View all your submitted reports and their current status
+
+**Using Ticket Number:**
+Each report has a unique ticket number (e.g., CvSU-2024-01-0001). Keep this number for reference.
+
+**Status Updates:**
+Your report goes through these stages:
+• **Submitted** - Report received
+• **Under Review** - Department faculty reviewing
+• **Forwarded to GSO** - Sent to General Services Office
+• **Acknowledged** - GSO has received and validated
+• **In Progress** - Work has begun
+• **Resolved** - Issue has been fixed
+
+You'll receive notifications when the status changes!`,
+
+  "what categories are available?": `The following report categories are available:
+
+**🔧 Electrical**
+- Power outages, faulty wiring, broken fixtures
+
+**🚿 Plumbing**
+- Leaks, clogged drains, broken pipes
+
+**🏗️ Structural**
+- Wall damage, ceiling issues, floor problems
+
+**🧹 Cleaning**
+- Sanitation issues, trash collection needs
+
+**🌳 Landscaping**
+- Tree trimming, garden maintenance
+
+**❄️ HVAC**
+- Air conditioning, heating, ventilation
+
+**⚠️ Safety**
+- Fire hazards, security concerns
+
+**🚧 Obstruction**
+- Blocked pathways, accessibility issues
+
+**🪑 Furniture**
+- Broken desks, chairs, cabinets
+
+**🖥️ Equipment**
+- Malfunctioning equipment, tool repairs
+
+**📦 Other**
+- Any issues not covered above
+
+Choose the category that best fits your issue for faster processing!`
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
     const { message } = chatSchema.parse(body)
 
-    // Use ZAI from z-ai-web-dev-sdk
+    // Check for predefined responses first (case-insensitive)
+    const normalizedMessage = message.toLowerCase().trim()
+    if (QUICK_RESPONSES[normalizedMessage]) {
+      return NextResponse.json({
+        message: QUICK_RESPONSES[normalizedMessage],
+        isBot: true
+      })
+    }
+
+    // Use ZAI SDK for other queries
     const zai = await ZAI.create()
 
     const response = await zai.chat.completions.create({
@@ -52,8 +149,17 @@ export async function POST(request: NextRequest) {
       thinking: { type: 'disabled' }
     })
 
+    const aiResponse = response.choices[0]?.message?.content
+
+    if (!aiResponse) {
+      return NextResponse.json({
+        message: "I apologize, I couldn't process your request. Please try again or contact support if the issue persists.",
+        isBot: true
+      })
+    }
+
     return NextResponse.json({
-      message: response.choices[0]?.message?.content || 'I apologize, I could not process your request. Please try again.',
+      message: aiResponse,
       isBot: true
     })
   } catch (error) {
@@ -61,7 +167,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { 
         error: 'Failed to process chat message',
-        message: 'I apologize, I encountered an error. Please try again later.',
+        message: "I apologize, I'm having trouble connecting right now. Please try again in a moment.",
         isBot: true
       },
       { status: 500 }

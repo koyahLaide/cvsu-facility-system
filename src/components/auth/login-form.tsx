@@ -40,18 +40,51 @@ export function LoginForm({ onToggleForm }: LoginFormProps) {
     setError(null)
 
     try {
+      console.log('[LoginForm] Attempting login for:', data.email)
+      
       const result = await signIn('credentials', {
         email: data.email,
         password: data.password,
         redirect: false
       })
 
+      console.log('[LoginForm] signIn result:', result)
+
       if (result?.error) {
-        setError('Invalid email or password')
+        console.error('[LoginForm] Login error:', result.error)
+        setError('Invalid email or password. Please check your credentials.')
+        setIsLoading(false)
+      } else if (result?.ok) {
+        console.log('[LoginForm] Login successful, verifying session...')
+        
+        // Wait a moment for the session to be set
+        await new Promise(resolve => setTimeout(resolve, 500))
+        
+        // Verify the session was created
+        const sessionCheck = await fetch('/api/auth/session', {
+          credentials: 'include'
+        })
+        const sessionData = await sessionCheck.json()
+        
+        console.log('[LoginForm] Session check result:', sessionData)
+        
+        if (sessionData?.user) {
+          console.log('[LoginForm] Session verified, reloading page...')
+          // Successful login - reload to get fresh session
+          window.location.reload()
+        } else {
+          console.error('[LoginForm] Session not created after login')
+          setError('Login succeeded but session could not be created. Please try again.')
+          setIsLoading(false)
+        }
+      } else {
+        console.error('[LoginForm] Unexpected result:', result)
+        setError('An unexpected error occurred. Please try again.')
+        setIsLoading(false)
       }
-    } catch {
+    } catch (err) {
+      console.error('[LoginForm] Exception:', err)
       setError('An error occurred. Please try again.')
-    } finally {
       setIsLoading(false)
     }
   }

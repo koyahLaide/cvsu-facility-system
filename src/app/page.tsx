@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { LogOut, User, Settings } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 
 export default function Home() {
   const { data: session, status } = useSession()
@@ -82,11 +82,12 @@ export default function Home() {
   }
 
   // Authenticated - show dashboard based on role
-   const renderDashboard = () => {
+  const renderDashboard = () => {
     switch (session.user.role) {
       case 'STUDENT':
-      case 'FACULTY':
         return <StudentDashboard />
+      case 'FACULTY':
+        return <FacultyDashboard />
       case 'GSO_STAFF':
         return <GSODashboard />
       case 'ADMIN':
@@ -135,15 +136,6 @@ export default function Home() {
                     </p>
                   </div>
                 </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem>
-                  <User className="mr-2 h-4 w-4" />
-                  <span>Profile</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <Settings className="mr-2 h-4 w-4" />
-                  <span>Settings</span>
-                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => signOut({ callbackUrl: '/' })}>
                   <LogOut className="mr-2 h-4 w-4" />

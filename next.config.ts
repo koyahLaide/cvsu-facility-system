@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     ".space.z.ai",
     "localhost",
   ],
+  // Fix for Prisma with Turbopack - externalize these packages
+  serverExternalPackages: ["@prisma/client", "prisma", ".prisma/client"],
 };
 
 export default nextConfig;

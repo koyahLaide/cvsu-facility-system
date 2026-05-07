@@ -1,26 +1,68 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
 export async function GET() {
   try {
     console.log('[Departments API] Fetching departments...')
-    
     const departments = await prisma.department.findMany({
       orderBy: { name: 'asc' }
     })
-    
     console.log('[Departments API] Found departments:', departments.length)
-    
     return NextResponse.json(departments)
   } catch (error) {
-    console.error('[Departments API] Error fetching departments:', error)
-    
-    // Return more detailed error info for debugging
+    console.error('[Departments API] Error:', error)
     return NextResponse.json(
-      { 
-        error: 'Failed to fetch departments',
-        details: error instanceof Error ? error.message : 'Unknown error'
-      },
+      { error: 'Failed to fetch departments', details: error instanceof Error ? error.message : 'Unknown error' },
+      { status: 500 }
+    )
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json()
+    const { name, code, description, location } = body
+
+    // Validate required fields
+    if (!name || !code) {
+      return NextResponse.json(
+        { error: 'Name and code are required' },
+        { status: 400 }
+      )
+    }
+
+    // Check if department with same name or code already exists
+    const existing = await prisma.department.findFirst({
+      where: {
+        OR: [
+          { name: name },
+          { code: code }
+        ]
+      }
+    })
+
+    if (existing) {
+      return NextResponse.json(
+        { error: 'Department with this name or code already exists' },
+        { status: 400 }
+      )
+    }
+
+    // Create the department
+    const department = await prisma.department.create({
+      data: {
+        name,
+        code: code.toUpperCase(),
+        description: description || null,
+        location: location || null
+      }
+    })
+
+    return NextResponse.json(department)
+  } catch (error) {
+    console.error('Error creating department:', error)
+    return NextResponse.json(
+      { error: 'Failed to create department' },
       { status: 500 }
     )
   }
