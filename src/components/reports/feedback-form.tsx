@@ -3,154 +3,135 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Star } from 'lucide-react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Loader2, Star, CheckCircle } from 'lucide-react'
 
 interface FeedbackFormProps {
   reportId: string
-  ticketNumber: string
-  onFeedbackSubmitted?: () => void
+  onSuccess?: () => void
 }
 
-export function FeedbackForm({ reportId, ticketNumber, onFeedbackSubmitted }: FeedbackFormProps) {
+function StarRating({
+  value,
+  onChange,
+  label,
+}: {
+  value: number
+  onChange: (v: number) => void
+  label: string
+}) {
+  return (
+    <div className="space-y-1">
+      <Label>{label}</Label>
+      <div className="flex gap-1">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <button key={star} type="button" onClick={() => onChange(star)} className="p-1">
+            <Star
+              className={`w-6 h-6 transition-colors ${
+                star <= value ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'
+              }`}
+            />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function FeedbackForm({ reportId, onSuccess }: FeedbackFormProps) {
   const [rating, setRating] = useState(0)
   const [responseTime, setResponseTime] = useState(0)
   const [serviceQuality, setServiceQuality] = useState(0)
   const [comment, setComment] = useState('')
   const [submitted, setSubmitted] = useState(false)
 
-  const submitFeedbackMutation = useMutation({
-    mutationFn: async (data: {
-      rating: number
-      responseTime: number
-      serviceQuality: number
-      comment: string
-    }) => {
+  const submitMutation = useMutation({
+    mutationFn: async () => {
       const response = await fetch(`/api/reports/${reportId}/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
+        credentials: 'include',
+        body: JSON.stringify({
+          rating,
+          responseTime,
+          serviceQuality,
+          ...(comment && { comment }),
+        }),
       })
-      if (!response.ok) {
-        throw new Error('Failed to submit feedback')
-      }
-      return response.json()
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Failed to submit feedback')
+      return result
     },
     onSuccess: () => {
       setSubmitted(true)
-      onFeedbackSubmitted?.()
-    }
+      onSuccess?.()
+    },
   })
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (rating === 0 || responseTime === 0 || serviceQuality === 0) {
-      return
-    }
-    submitFeedbackMutation.mutate({ rating, responseTime, serviceQuality, comment })
-  }
 
   if (submitted) {
     return (
-      <div className="text-center py-4">
-        <div className="flex justify-center mb-2">
-          <Star className="w-8 h-8 fill-yellow-400 text-yellow-400" />
-        </div>
-        <p className="text-green-600 font-medium">Thank you for your feedback!</p>
-        <p className="text-sm text-muted-foreground">Your response has been recorded.</p>
-      </div>
+      <Card>
+        <CardContent className="pt-6">
+          <div className="text-center space-y-2">
+            <CheckCircle className="w-10 h-10 text-green-600 mx-auto" />
+            <p className="font-semibold">Thank you for your feedback!</p>
+            <p className="text-sm text-muted-foreground">Your response helps us improve our service.</p>
+          </div>
+        </CardContent>
+      </Card>
     )
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Overall Rating */}
-      <div>
-        <p className="text-sm font-medium mb-2">Overall Rating *</p>
-        <div className="flex gap-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              onClick={() => setRating(star)}
-              className="focus:outline-none"
-            >
-              <Star
-                className={`w-8 h-8 transition-colors ${
-                  star <= rating
-                    ? 'fill-yellow-400 text-yellow-400'
-                    : 'text-gray-300 hover:text-yellow-300'
-                }`}
-              />
-            </button>
-          ))}
+    <Card>
+      <CardHeader>
+        <CardTitle>Rate this Service</CardTitle>
+        <CardDescription>Your feedback helps us improve our facility management service</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {submitMutation.error && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {submitMutation.error instanceof Error
+                ? submitMutation.error.message
+                : 'Failed to submit feedback'}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <StarRating value={rating} onChange={setRating} label="Overall Rating *" />
+        <StarRating value={responseTime} onChange={setResponseTime} label="Response Time *" />
+        <StarRating value={serviceQuality} onChange={setServiceQuality} label="Service Quality *" />
+
+        <div className="space-y-2">
+          <Label htmlFor="comment">Additional Comments (Optional)</Label>
+          <Textarea
+            id="comment"
+            placeholder="Share your experience..."
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            className="min-h-24"
+          />
         </div>
-      </div>
 
-      {/* Response Time */}
-      <div>
-        <p className="text-sm font-medium mb-2">Response Time *</p>
-        <div className="flex gap-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              onClick={() => setResponseTime(star)}
-              className="focus:outline-none"
-            >
-              <Star
-                className={`w-8 h-8 transition-colors ${
-                  star <= responseTime
-                    ? 'fill-yellow-400 text-yellow-400'
-                    : 'text-gray-300 hover:text-yellow-300'
-                }`}
-              />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Service Quality */}
-      <div>
-        <p className="text-sm font-medium mb-2">Service Quality *</p>
-        <div className="flex gap-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              onClick={() => setServiceQuality(star)}
-              className="focus:outline-none"
-            >
-              <Star
-                className={`w-8 h-8 transition-colors ${
-                  star <= serviceQuality
-                    ? 'fill-yellow-400 text-yellow-400'
-                    : 'text-gray-300 hover:text-yellow-300'
-                }`}
-              />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Comment */}
-      <div>
-        <p className="text-sm font-medium mb-2">Additional Comments (Optional)</p>
-        <Textarea
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          placeholder="Share your experience with the GSO service..."
-          className="min-h-20"
-        />
-      </div>
-
-      <Button
-        type="submit"
-        className="w-full"
-        disabled={rating === 0 || responseTime === 0 || serviceQuality === 0 || submitFeedbackMutation.isPending}
-      >
-        {submitFeedbackMutation.isPending ? 'Submitting...' : 'Submit Feedback'}
-      </Button>
-    </form>
+        <Button
+          className="w-full"
+          onClick={() => submitMutation.mutate()}
+          disabled={!rating || !responseTime || !serviceQuality || submitMutation.isPending}
+        >
+          {submitMutation.isPending ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Submitting...
+            </>
+          ) : (
+            'Submit Feedback'
+          )}
+        </Button>
+      </CardContent>
+    </Card>
   )
 }

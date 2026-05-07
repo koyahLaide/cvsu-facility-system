@@ -8,7 +8,7 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  directUrl = env("DIRECT_DATABASE_URL")
 }
 
 // User roles in the system
@@ -22,6 +22,8 @@ enum UserRole {
 // Report status workflow
 enum ReportStatus {
   SUBMITTED
+  UNDER_REVIEW
+  FORWARDED_TO_GSO
   ACKNOWLEDGED
   IN_PROGRESS
   RESOLVED

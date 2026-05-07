@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -17,65 +17,160 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { ReportCard } from '@/components/reports/report-card'
 import { ReportDetail } from '@/components/reports/report-detail'
 import {
-  Users,
   Building2,
   FileText,
   Settings,
   BarChart3,
   Loader2,
   Search,
-  UserPlus
+  Plus
 } from 'lucide-react'
-import { Report } from '@prisma/client'
+import { useToast } from '@/hooks/use-toast'
+import { ReportType } from '@/types/report'
 
-interface ReportWithRelations extends Report {
-  department: { id: string; name: string; code: string }
-  reporter?: { id: string; name: string; email: string } | null
-  assignedTo?: { id: string; name: string } | null
+interface Department {
+  id: string
+  name: string
+  code: string
+  location?: string | null
+  description?: string | null
 }
 
 export function AdminDashboard() {
-  const { data: session } = useSession()
+  const { data: session, status } = useSession()
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
   const [activeTab, setActiveTab] = useState('overview')
-  const [selectedReport, setSelectedReport] = useState<ReportWithRelations | null>(null)
+  const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [isAddDeptOpen, setIsAddDeptOpen] = useState(false)
+  const [newDept, setNewDept] = useState({
+    name: '',
+    code: '',
+    location: '',
+    description: ''
+  })
+
+  // Debug session
+  console.log('[AdminDashboard] Session status:', status, 'Session:', session ? session.user?.email : 'null')
 
   // Fetch all reports
-  const { data: reports = [], isLoading } = useQuery({
+  const { data: reports = [], isLoading } = useQuery<ReportType[]>({
     queryKey: ['reports'],
     queryFn: async () => {
-      const response = await fetch('/api/reports')
-      return response.json()
-    }
+      const response = await fetch('/api/reports', { credentials: 'include' })
+      if (!response.ok) return []
+      const data = await response.json()
+      return data.reports || []
+    },
+    enabled: !!session?.user
   })
 
   // Fetch statistics
   const { data: stats } = useQuery({
     queryKey: ['statistics'],
     queryFn: async () => {
-      const response = await fetch('/api/statistics')
+      const response = await fetch('/api/statistics', {
+        credentials: 'include'
+      })
+      if (!response.ok) return null
       return response.json()
-    }
+    },
+    enabled: !!session?.user
   })
 
   // Fetch departments
-  const { data: departments = [] } = useQuery({
+  const { data: departments = [], isLoading: departmentsLoading } = useQuery<Department[]>({
     queryKey: ['departments'],
     queryFn: async () => {
-      const response = await fetch('/api/departments')
+      console.log('[AdminDashboard] Fetching departments...')
+      const response = await fetch('/api/departments', {
+        credentials: 'include'
+      })
+      const data = await response.json()
+      console.log('[AdminDashboard] Departments response:', response.status, data)
+      if (!response.ok) {
+        console.error('Departments API error:', response.status, data)
+        return []
+      }
+      if (!Array.isArray(data)) {
+        console.error('Departments API returned non-array:', data)
+        return []
+      }
+      return data
+    },
+    enabled: !!session?.user
+  })
+
+  // Add department mutation
+  const addDepartmentMutation = useMutation({
+    mutationFn: async (data: typeof newDept) => {
+      const response = await fetch('/api/departments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+      
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to add department')
+      }
+      
       return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['departments'] })
+      setIsAddDeptOpen(false)
+      setNewDept({ name: '', code: '', location: '', description: '' })
+      toast({
+        title: 'Success',
+        description: 'Department added successfully'
+      })
+    },
+    onError: (error: Error) => {
+      toast({
+        title: 'Error',
+        description: error.message,
+        variant: 'destructive'
+      })
     }
   })
 
+  const handleAddDepartment = () => {
+    if (!newDept.name.trim() || !newDept.code.trim()) {
+      toast({
+        title: 'Error',
+        description: 'Department name and code are required',
+        variant: 'destructive'
+      })
+      return
+    }
+    addDepartmentMutation.mutate(newDept)
+  }
+
+  // Handler for viewing report details
+  const handleViewReport = (report: ReportType) => {
+    setSelectedReport(report)
+  }
+
   const filteredReports = searchQuery
-    ? reports.filter((r: ReportWithRelations) =>
+    ? (reports || []).filter((r: ReportType) =>
         r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         r.ticketNumber.toLowerCase().includes(searchQuery.toLowerCase())
       )
-    : reports
+    : (reports || [])
 
   return (
     <div className="min-h-screen bg-background">
@@ -241,11 +336,11 @@ export function AdminDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {filteredReports.map((report: ReportWithRelations) => (
+                    {(filteredReports || []).map((report: ReportType) => (
                       <ReportCard
                         key={report.id}
                         report={report}
-                        onViewDetails={setSelectedReport}
+                        onViewDetails={handleViewReport}
                       />
                     ))}
                   </div>
@@ -263,28 +358,112 @@ export function AdminDashboard() {
                     <CardTitle>Departments</CardTitle>
                     <CardDescription>Manage campus departments</CardDescription>
                   </div>
-                  <Button>
-                    <UserPlus className="w-4 h-4 mr-2" />
-                    Add Department
-                  </Button>
+                  <Dialog open={isAddDeptOpen} onOpenChange={setIsAddDeptOpen}>
+                    <DialogTrigger asChild>
+                      <Button>
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add Department
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Add New Department</DialogTitle>
+                        <DialogDescription>
+                          Create a new department in the system.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="dept-name">Department Name *</Label>
+                          <Input
+                            id="dept-name"
+                            placeholder="e.g., College of Engineering"
+                            value={newDept.name}
+                            onChange={(e) => setNewDept({ ...newDept, name: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="dept-code">Department Code *</Label>
+                          <Input
+                            id="dept-code"
+                            placeholder="e.g., COE"
+                            value={newDept.code}
+                            onChange={(e) => setNewDept({ ...newDept, code: e.target.value.toUpperCase() })}
+                            maxLength={10}
+                          />
+                          <p className="text-xs text-muted-foreground">Maximum 10 characters</p>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="dept-location">Location</Label>
+                          <Input
+                            id="dept-location"
+                            placeholder="e.g., Building A, 2nd Floor"
+                            value={newDept.location}
+                            onChange={(e) => setNewDept({ ...newDept, location: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="dept-desc">Description</Label>
+                          <Input
+                            id="dept-desc"
+                            placeholder="Brief description of the department"
+                            value={newDept.description}
+                            onChange={(e) => setNewDept({ ...newDept, description: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsAddDeptOpen(false)}>
+                          Cancel
+                        </Button>
+                        <Button 
+                          onClick={handleAddDepartment}
+                          disabled={addDepartmentMutation.isPending}
+                        >
+                          {addDepartmentMutation.isPending ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Adding...
+                            </>
+                          ) : (
+                            'Add Department'
+                          )}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {departments.map((dept: { id: string; name: string; code: string; location?: string; description?: string }) => (
-                    <div key={dept.id} className="flex justify-between items-center p-4 border rounded-lg">
-                      <div>
-                        <h4 className="font-semibold">{dept.name}</h4>
-                        <p className="text-sm text-muted-foreground">
-                          {dept.code} • {dept.location || 'No location'}
-                        </p>
+                {departmentsLoading ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (departments || []).length === 0 ? (
+                  <div className="text-center py-8">
+                    <Building2 className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">No departments found. Add your first department.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {(departments || []).map((dept: Department) => (
+                      <div key={dept.id} className="flex justify-between items-center p-4 border rounded-lg">
+                        <div>
+                          <h4 className="font-semibold">{dept.name}</h4>
+                          <p className="text-sm text-muted-foreground">
+                            {dept.code} • {dept.location || 'No location'}
+                          </p>
+                          {dept.description && (
+                            <p className="text-sm text-muted-foreground mt-1">{dept.description}</p>
+                          )}
+                        </div>
+                        <Badge variant="secondary">
+                          {(reports || []).filter((r: ReportType) => r.departmentId === dept.id).length} reports
+                        </Badge>
                       </div>
-                      <Badge variant="secondary">
-                        {reports.filter((r: ReportWithRelations) => r.departmentId === dept.id).length} reports
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

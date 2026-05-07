@@ -10,75 +10,20 @@ import {
   Building2,
   Eye
 } from 'lucide-react'
+import { Priority, Category } from '@prisma/client'
+import { ReportType } from '@/types/report'
 import { formatDistanceToNow } from 'date-fns'
 
-// Define types locally for client-side use
-type ReportStatus = 'SUBMITTED' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'RESOLVED' | 'REJECTED' | 'CLOSED'
-type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
-type Category = 'ELECTRICAL' | 'PLUMBING' | 'STRUCTURAL' | 'CLEANING' | 'LANDSCAPING' | 'HVAC' | 'SAFETY' | 'OBSTRUCTION' | 'FURNITURE' | 'EQUIPMENT' | 'OTHER'
-
-// Full report interface matching API response
-interface Report {
-  id: string
-  ticketNumber: string
-  title: string
-  description: string
-  category: Category
-  priority: Priority
-  status: ReportStatus
-  isAnonymous: boolean
-  building?: string | null
-  room?: string | null
-  floor?: string | null
-  specificLocation?: string | null
-  createdAt: string
-  resolvedAt?: string | null
-  department: {
-    id: string
-    name: string
-    code: string
-  }
-  reporter?: {
-    id: string
-    name: string
-    email: string
-  } | null
-  assignedTo?: {
-    id: string
-    name: string
-  } | null
-  statusHistory?: Array<{
-    id: string
-    status: ReportStatus
-    notes?: string | null
-    createdAt: string
-    changedBy: { id: string; name: string; role: string }
-  }>
-  comments?: Array<{
-    id: string
-    content: string
-    isInternal: boolean
-    createdAt: string
-    author: { id: string; name: string; role: string }
-  }>
-  feedback?: {
-    id: string
-    rating: number
-    responseTime: number
-    serviceQuality: number
-    comment?: string | null
-    createdAt: string
-  } | null
-}
-
 interface ReportCardProps {
-  report: Report
-  onViewDetails: (report: Report) => void
+  report: ReportType
+  onViewDetails?: (report: ReportType) => void
+  onClick?: () => void
 }
 
-// Simplified status colors - Direct to GSO workflow
-const statusColors: Record<ReportStatus, string> = {
-  SUBMITTED: 'bg-orange-100 text-orange-800',
+const statusColors: Record<string, string> = {
+  SUBMITTED: 'bg-gray-100 text-gray-800',
+  UNDER_REVIEW: 'bg-yellow-100 text-yellow-800',
+  FORWARDED_TO_GSO: 'bg-orange-100 text-orange-800',
   ACKNOWLEDGED: 'bg-cyan-100 text-cyan-800',
   IN_PROGRESS: 'bg-blue-100 text-blue-800',
   RESOLVED: 'bg-green-100 text-green-800',
@@ -86,8 +31,10 @@ const statusColors: Record<ReportStatus, string> = {
   CLOSED: 'bg-gray-100 text-gray-600'
 }
 
-const statusLabels: Record<ReportStatus, string> = {
+const statusLabels: Record<string, string> = {
   SUBMITTED: 'Submitted',
+  UNDER_REVIEW: 'Under Review',
+  FORWARDED_TO_GSO: 'Forwarded to GSO',
   ACKNOWLEDGED: 'Acknowledged',
   IN_PROGRESS: 'In Progress',
   RESOLVED: 'Resolved',
@@ -116,28 +63,21 @@ const categoryIcons: Record<Category, string> = {
   OTHER: '📋'
 }
 
-export function ReportCard({ report, onViewDetails }: ReportCardProps) {
+export function ReportCard({ report, onViewDetails, onClick }: ReportCardProps) {
   const location = [
     report.building,
     report.floor,
     report.room
   ].filter(Boolean).join(', ')
 
-  const handleClick = () => {
-    console.log('[ReportCard] Card clicked:', report.ticketNumber)
-    onViewDetails(report)
-  }
-
-  const handleButtonClick = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    console.log('[ReportCard] View Details button clicked:', report.ticketNumber)
-    onViewDetails(report)
-  }
+  const createdAt = typeof report.createdAt === 'string' 
+    ? new Date(report.createdAt) 
+    : report.createdAt
 
   return (
     <Card 
       className={`border-l-4 ${priorityColors[report.priority]} hover:shadow-md transition-shadow cursor-pointer`}
-      onClick={handleClick}
+      onClick={() => onClick ? onClick() : onViewDetails?.(report)}
     >
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-2">
@@ -177,7 +117,7 @@ export function ReportCard({ report, onViewDetails }: ReportCardProps) {
 
           <div className="flex items-center gap-1">
             <Clock className="w-4 h-4" />
-            <span>{formatDistanceToNow(new Date(report.createdAt), { addSuffix: true })}</span>
+            <span>{formatDistanceToNow(createdAt, { addSuffix: true })}</span>
           </div>
 
           <div className="flex items-center gap-1">
@@ -190,7 +130,10 @@ export function ReportCard({ report, onViewDetails }: ReportCardProps) {
           <Button 
             variant="ghost" 
             size="sm"
-            onClick={handleButtonClick}
+            onClick={(e) => {
+              e.stopPropagation()
+              onViewDetails?.(report)
+            }}
           >
             <Eye className="w-4 h-4 mr-1" />
             View Details

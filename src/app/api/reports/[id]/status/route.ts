@@ -31,9 +31,17 @@ export async function PUT(
       return NextResponse.json({ error: 'Report not found' }, { status: 404 })
     }
 
-    // Check permissions - Only GSO_STAFF and ADMIN can update status
-    if (session.user.role !== 'GSO_STAFF' && session.user.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Forbidden - Only GSO staff can update status' }, { status: 403 })
+    // Check permissions based on role
+    const facultyStatuses = ['UNDER_REVIEW', 'FORWARDED_TO_GSO']
+    if (session.user.role === 'FACULTY') {
+      if (!facultyStatuses.includes(status)) {
+        return NextResponse.json({ error: 'Faculty can only set UNDER_REVIEW or FORWARDED_TO_GSO' }, { status: 403 })
+      }
+      if (currentReport.departmentId !== session.user.departmentId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
+    } else if (session.user.role !== 'GSO_STAFF' && session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     // Update report status

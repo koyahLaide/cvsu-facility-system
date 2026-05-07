@@ -11,70 +11,22 @@ import { ReportForm } from '@/components/reports/report-form'
 import { ReportCard } from '@/components/reports/report-card'
 import { ReportDetail } from '@/components/reports/report-detail'
 import { Plus, FileText, Clock, CheckCircle, AlertCircle, Loader2 } from 'lucide-react'
-
-// Define types locally for client-side use
-type ReportStatus = 'SUBMITTED' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'RESOLVED' | 'REJECTED' | 'CLOSED'
-type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
-type Category = 'ELECTRICAL' | 'PLUMBING' | 'STRUCTURAL' | 'CLEANING' | 'LANDSCAPING' | 'HVAC' | 'SAFETY' | 'OBSTRUCTION' | 'FURNITURE' | 'EQUIPMENT' | 'OTHER'
-
-// Full report interface matching API response
-interface ReportWithRelations {
-  id: string
-  ticketNumber: string
-  title: string
-  description: string
-  category: Category
-  priority: Priority
-  status: ReportStatus
-  isAnonymous: boolean
-  building?: string | null
-  room?: string | null
-  floor?: string | null
-  specificLocation?: string | null
-  createdAt: string
-  resolvedAt?: string | null
-  department: { id: string; name: string; code: string }
-  reporter?: { id: string; name: string; email: string } | null
-  assignedTo?: { id: string; name: string } | null
-  statusHistory?: Array<{
-    id: string
-    status: ReportStatus
-    notes?: string | null
-    createdAt: string
-    changedBy: { id: string; name: string; role: string }
-  }>
-  comments?: Array<{
-    id: string
-    content: string
-    isInternal: boolean
-    createdAt: string
-    author: { id: string; name: string; role: string }
-  }>
-  feedback?: {
-    id: string
-    rating: number
-    responseTime: number
-    serviceQuality: number
-    comment?: string | null
-    createdAt: string
-  } | null
-}
+import { ReportType } from '@/types/report'
 
 export function StudentDashboard() {
   const { data: session } = useSession()
   const [activeTab, setActiveTab] = useState('overview')
-  const [selectedReport, setSelectedReport] = useState<ReportWithRelations | null>(null)
+  const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
   const [showReportForm, setShowReportForm] = useState(false)
 
   // Fetch user's reports
   const { data: reports = [], isLoading, refetch } = useQuery({
     queryKey: ['reports'],
     queryFn: async () => {
-      const response = await fetch('/api/reports')
-      if (!response.ok) {
-        throw new Error('Failed to fetch reports')
-      }
-      return response.json()
+      const response = await fetch('/api/reports', { credentials: 'include' })
+      if (!response.ok) throw new Error('Failed to fetch reports')
+      const data = await response.json()
+      return data.reports || []
     },
     enabled: !!session?.user
   })
@@ -90,10 +42,10 @@ export function StudentDashboard() {
   })
 
   // Filter reports by status - Simplified workflow
-  const pendingReports = reports.filter((r: ReportWithRelations) => 
+  const pendingReports = reports.filter((r: ReportType) => 
     ['SUBMITTED', 'ACKNOWLEDGED', 'IN_PROGRESS'].includes(r.status)
   )
-  const resolvedReports = reports.filter((r: ReportWithRelations) => r.status === 'RESOLVED')
+  const resolvedReports = reports.filter((r: ReportType) => r.status === 'RESOLVED')
 
   // Get role display name
   const getRoleDisplayName = () => {
@@ -108,7 +60,7 @@ export function StudentDashboard() {
   }
 
   // Handle viewing report details
-  const handleViewReport = (report: ReportWithRelations) => {
+  const handleViewReport = (report: ReportType) => {
     setSelectedReport(report)
   }
 
@@ -243,7 +195,7 @@ export function StudentDashboard() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {reports.slice(0, 5).map((report: ReportWithRelations) => (
+                      {reports.slice(0, 5).map((report: ReportType) => (
                         <ReportCard
                           key={report.id}
                           report={report}
@@ -278,7 +230,7 @@ export function StudentDashboard() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {reports.map((report: ReportWithRelations) => (
+                      {reports.map((report: ReportType) => (
                         <ReportCard
                           key={report.id}
                           report={report}
@@ -306,7 +258,7 @@ export function StudentDashboard() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {pendingReports.map((report: ReportWithRelations) => (
+                      {pendingReports.map((report: ReportType) => (
                         <Card key={report.id} className="p-4 cursor-pointer hover:bg-muted/50" onClick={() => handleViewReport(report)}>
                           <div className="flex justify-between items-start">
                             <div>

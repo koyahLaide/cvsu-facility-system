@@ -31,87 +31,22 @@ import {
   Send,
   MessageCircle,
   History,
-  Loader2,
-  Star
+  Loader2
 } from 'lucide-react'
-import { FeedbackForm } from './feedback-form'
+import { Priority, Category } from '@prisma/client'
 import { format } from 'date-fns'
-
-// Define types locally for client-side use
-type ReportStatus = 'SUBMITTED' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'RESOLVED' | 'REJECTED' | 'CLOSED'
-type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
-type Category = 'ELECTRICAL' | 'PLUMBING' | 'STRUCTURAL' | 'CLEANING' | 'LANDSCAPING' | 'HVAC' | 'SAFETY' | 'OBSTRUCTION' | 'FURNITURE' | 'EQUIPMENT' | 'OTHER'
-
-interface Report {
-  id: string
-  ticketNumber: string
-  title: string
-  description: string
-  category: Category
-  priority: Priority
-  status: ReportStatus
-  isAnonymous: boolean
-  building?: string | null
-  room?: string | null
-  floor?: string | null
-  specificLocation?: string | null
-  createdAt: string
-  resolvedAt?: string | null
-  department: {
-    id: string
-    name: string
-    code: string
-  }
-  reporter?: {
-    id: string
-    name: string
-    email: string
-  } | null
-  assignedTo?: {
-    id: string
-    name: string
-  } | null
-  statusHistory?: Array<{
-    id: string
-    status: ReportStatus
-    notes?: string | null
-    createdAt: string
-    changedBy: {
-      id: string
-      name: string
-      role: string
-    }
-  }>
-  comments?: Array<{
-    id: string
-    content: string
-    isInternal: boolean
-    createdAt: string
-    author: {
-      id: string
-      name: string
-      role: string
-    }
-  }>
-  feedback?: {
-    id: string
-    rating: number
-    responseTime: number
-    serviceQuality: number
-    comment?: string | null
-    createdAt: string
-  } | null
-}
+import { ReportType } from '@/types/report'
 
 interface ReportDetailProps {
-  report: Report | null
+  report: ReportType | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-// Status colors for badges
-const statusColors: Record<ReportStatus, string> = {
-  SUBMITTED: 'bg-orange-100 text-orange-800',
+const statusColors: Record<string, string> = {
+  SUBMITTED: 'bg-gray-100 text-gray-800',
+  UNDER_REVIEW: 'bg-yellow-100 text-yellow-800',
+  FORWARDED_TO_GSO: 'bg-orange-100 text-orange-800',
   ACKNOWLEDGED: 'bg-cyan-100 text-cyan-800',
   IN_PROGRESS: 'bg-blue-100 text-blue-800',
   RESOLVED: 'bg-green-100 text-green-800',
@@ -119,11 +54,12 @@ const statusColors: Record<ReportStatus, string> = {
   CLOSED: 'bg-gray-100 text-gray-600'
 }
 
-// User-friendly status labels
-const statusLabels: Record<ReportStatus, string> = {
-  SUBMITTED: 'New (Submitted)',
-  ACKNOWLEDGED: 'Under Review',
-  IN_PROGRESS: 'Ongoing',
+const statusLabels: Record<string, string> = {
+  SUBMITTED: 'Submitted',
+  UNDER_REVIEW: 'Under Review',
+  FORWARDED_TO_GSO: 'Forwarded to GSO',
+  ACKNOWLEDGED: 'Acknowledged',
+  IN_PROGRESS: 'In Progress',
   RESOLVED: 'Resolved',
   REJECTED: 'Rejected',
   CLOSED: 'Closed'
@@ -153,13 +89,9 @@ const priorityColors: Record<Priority, string> = {
 export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) {
   const { data: session } = useSession()
   const [comment, setComment] = useState('')
-  const [selectedStatus, setSelectedStatus] = useState<ReportStatus | null>(null)
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(null)
   const [statusNotes, setStatusNotes] = useState('')
   const queryClient = useQueryClient()
-
-  // Debug logging
-  console.log('[ReportDetail] Render - report:', report?.ticketNumber, 'open:', open)
-  console.log('[ReportDetail] Session role:', session?.user?.role)
 
   // Fetch comments
   const { data: comments = [] } = useQuery({
@@ -189,50 +121,31 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
 
   // Update status mutation
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ status, notes }: { status: ReportStatus; notes?: string }) => {
-      console.log('[ReportDetail] Updating status to:', status, 'with notes:', notes)
+    mutationFn: async ({ status, notes }: { status: string; notes?: string }) => {
       const response = await fetch(`/api/reports/${report?.id}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status, notes })
       })
-      const data = await response.json()
-      console.log('[ReportDetail] Status update response:', data)
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to update status')
-      }
-      return data
+      return response.json()
     },
     onSuccess: () => {
       setSelectedStatus(null)
       setStatusNotes('')
       queryClient.invalidateQueries({ queryKey: ['reports'] })
-    },
-    onError: (error) => {
-      console.error('[ReportDetail] Status update error:', error)
-      alert('Failed to update status: ' + (error instanceof Error ? error.message : 'Unknown error'))
     }
   })
 
   if (!report) return null
 
-  // Only GSO and ADMIN can update status
-  const canUpdateStatus = session?.user?.role === 'GSO_STAFF' || 
-                          session?.user?.role === 'ADMIN'
+  const userRole = session?.user?.role as string | undefined
+  const canUpdateStatus = userRole === 'FACULTY' || userRole === 'GSO_STAFF' || userRole === 'ADMIN'
 
-  console.log('[ReportDetail] canUpdateStatus:', canUpdateStatus)
-
-  // Status options for GSO with user-friendly labels
-  const availableStatuses: { value: ReportStatus; label: string }[] = 
-    session?.user?.role === 'GSO_STAFF' || session?.user?.role === 'ADMIN'
-      ? [
-          { value: 'ACKNOWLEDGED', label: '👁️ Under Review' },
-          { value: 'IN_PROGRESS', label: '🔧 Ongoing' },
-          { value: 'RESOLVED', label: '✅ Resolved' },
-          { value: 'REJECTED', label: '❌ Rejected' },
-          { value: 'CLOSED', label: '📁 Closed' }
-        ]
-      : []
+  const availableStatuses: string[] = userRole === 'FACULTY'
+    ? ['UNDER_REVIEW', 'FORWARDED_TO_GSO']
+    : userRole === 'GSO_STAFF' || userRole === 'ADMIN'
+    ? ['ACKNOWLEDGED', 'IN_PROGRESS', 'RESOLVED', 'REJECTED', 'CLOSED']
+    : []
 
   const location = [
     report.building,
@@ -240,6 +153,10 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
     report.room,
     report.specificLocation
   ].filter(Boolean).join(', ')
+
+  const createdAt = typeof report.createdAt === 'string' 
+    ? new Date(report.createdAt) 
+    : report.createdAt
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -288,7 +205,7 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-muted-foreground" />
-                  <span>{format(new Date(report.createdAt), 'PPpp')}</span>
+                  <span>{format(createdAt, 'PPpp')}</span>
                 </div>
               </div>
 
@@ -302,28 +219,25 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
 
             <Separator />
 
-            {/* Status Update Section - Only for GSO and Admin */}
-            {canUpdateStatus && (
-              <div className="space-y-4 bg-cyan-50 dark:bg-cyan-950 p-4 rounded-lg border border-cyan-200 dark:border-cyan-800">
+            {/* Status Update Section */}
+            {canUpdateStatus && availableStatuses.length > 0 && (
+              <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <History className="w-4 h-4 text-cyan-600" />
-                  <Label className="text-cyan-800 dark:text-cyan-200 font-semibold">Update Report Status</Label>
+                  <History className="w-4 h-4" />
+                  <Label>Update Status</Label>
                 </div>
-                <p className="text-sm text-cyan-700 dark:text-cyan-300">
-                  Current status: <Badge className={statusColors[report.status]}>{statusLabels[report.status]}</Badge>
-                </p>
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex gap-2">
                   <Select
                     value={selectedStatus || ''}
-                    onValueChange={(value) => setSelectedStatus(value as ReportStatus)}
+                    onValueChange={(value) => setSelectedStatus(value)}
                   >
-                    <SelectTrigger className="w-full sm:w-56">
-                      <SelectValue placeholder="Select new status..." />
+                    <SelectTrigger className="w-48">
+                      <SelectValue placeholder="Select new status" />
                     </SelectTrigger>
                     <SelectContent>
                       {availableStatuses.map((status) => (
-                        <SelectItem key={status.value} value={status.value}>
-                          {status.label}
+                        <SelectItem key={status} value={status}>
+                          {statusLabels[status]}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -334,16 +248,16 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                       notes: statusNotes 
                     })}
                     disabled={!selectedStatus || updateStatusMutation.isPending}
-                    className="bg-cyan-600 hover:bg-cyan-700"
                   >
                     {updateStatusMutation.isPending ? (
-                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                    ) : null}
-                    Update Status
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      'Update'
+                    )}
                   </Button>
                 </div>
                 <Textarea
-                  placeholder="Add notes about this status change (optional)..."
+                  placeholder="Add notes (optional)"
                   value={statusNotes}
                   onChange={(e) => setStatusNotes(e.target.value)}
                   className="min-h-20"
@@ -361,108 +275,30 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                   <Label>Status History</Label>
                 </div>
                 <div className="space-y-2">
-                  {report.statusHistory.slice(0, 5).map((history) => (
-                    <div key={history.id} className="flex items-start gap-2 text-sm p-2 bg-muted/50 rounded">
-                      <Badge variant="outline" className={statusColors[history.status]}>
-                        {statusLabels[history.status]}
-                      </Badge>
-                      <div className="flex-1">
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">{history.changedBy.name}</span>
-                          <span className="text-muted-foreground text-xs">
-                            {format(new Date(history.createdAt), 'PPp')}
-                          </span>
+                  {report.statusHistory.slice(0, 5).map((history) => {
+                    const histCreatedAt = typeof history.createdAt === 'string'
+                      ? new Date(history.createdAt)
+                      : history.createdAt
+                    return (
+                      <div key={history.id} className="flex items-start gap-2 text-sm p-2 bg-muted/50 rounded">
+                        <Badge variant="outline" className={statusColors[history.status]}>
+                          {statusLabels[history.status]}
+                        </Badge>
+                        <div className="flex-1">
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">{history.changedBy.name}</span>
+                            <span className="text-muted-foreground text-xs">
+                              {format(histCreatedAt, 'PPp')}
+                            </span>
+                          </div>
+                          {history.notes && (
+                            <p className="text-xs text-muted-foreground mt-1">{history.notes}</p>
+                          )}
                         </div>
-                        {history.notes && (
-                          <p className="text-xs text-muted-foreground mt-1">{history.notes}</p>
-                        )}
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
-              </div>
-            )}
-
-            <Separator />
-
-            {/* Feedback Section for Resolved Reports */}
-            {report.status === 'RESOLVED' && !report.isAnonymous && (
-              <div className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                  <Label>Service Feedback</Label>
-                </div>
-                
-                {report.feedback ? (
-                  <div className="bg-muted p-4 rounded-lg space-y-3">
-                    <p className="text-sm text-muted-foreground">Feedback submitted on {format(new Date(report.feedback.createdAt), 'PP')}</p>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div className="text-center">
-                        <div className="flex justify-center gap-0.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Star
-                              key={star}
-                              className={`w-5 h-5 ${
-                                star <= report.feedback!.rating
-                                  ? 'fill-yellow-400 text-yellow-400'
-                                  : 'text-gray-300'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">Overall</p>
-                      </div>
-                      <div className="text-center">
-                        <div className="flex justify-center gap-0.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Star
-                              key={star}
-                              className={`w-5 h-5 ${
-                                star <= report.feedback!.responseTime
-                                  ? 'fill-yellow-400 text-yellow-400'
-                                  : 'text-gray-300'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">Response Time</p>
-                      </div>
-                      <div className="text-center">
-                        <div className="flex justify-center gap-0.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Star
-                              key={star}
-                              className={`w-5 h-5 ${
-                                star <= report.feedback!.serviceQuality
-                                  ? 'fill-yellow-400 text-yellow-400'
-                                  : 'text-gray-300'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">Service Quality</p>
-                      </div>
-                    </div>
-                    {report.feedback.comment && (
-                      <div className="pt-2 border-t">
-                        <p className="text-sm">{report.feedback.comment}</p>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="bg-muted/50 p-4 rounded-lg">
-                    <p className="text-sm text-muted-foreground mb-3">
-                      How satisfied were you with the GSO&apos;s handling of this report?
-                    </p>
-                    <FeedbackForm 
-                      reportId={report.id} 
-                      ticketNumber={report.ticketNumber}
-                      onFeedbackSubmitted={() => {
-                        queryClient.invalidateQueries({ queryKey: ['reports'] })
-                      }}
-                    />
-                  </div>
-                )}
               </div>
             )}
 
@@ -481,23 +317,28 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                     No comments yet
                   </p>
                 ) : (
-                  comments.map((comment: { id: string; content: string; isInternal: boolean; createdAt: string; author: { id: string; name: string; role: string } }) => (
-                    <div key={comment.id} className={`p-3 rounded-lg ${comment.isInternal ? 'bg-orange-50 border border-orange-200' : 'bg-muted'}`}>
-                      <div className="flex justify-between items-start mb-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-sm">{comment.author.name}</span>
-                          <span className="text-xs text-muted-foreground">({comment.author.role})</span>
-                          {comment.isInternal && (
-                            <Badge variant="outline" className="text-xs">Internal</Badge>
-                          )}
+                  comments.map((comment: { id: string; content: string; isInternal: boolean; createdAt: string; author: { id: string; name: string; role: string } }) => {
+                    const commentCreatedAt = typeof comment.createdAt === 'string'
+                      ? new Date(comment.createdAt)
+                      : comment.createdAt
+                    return (
+                      <div key={comment.id} className={`p-3 rounded-lg ${comment.isInternal ? 'bg-orange-50 border border-orange-200' : 'bg-muted'}`}>
+                        <div className="flex justify-between items-start mb-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-sm">{comment.author.name}</span>
+                            <span className="text-xs text-muted-foreground">({comment.author.role})</span>
+                            {comment.isInternal && (
+                              <Badge variant="outline" className="text-xs">Internal</Badge>
+                            )}
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            {format(commentCreatedAt, 'PPp')}
+                          </span>
                         </div>
-                        <span className="text-xs text-muted-foreground">
-                          {format(new Date(comment.createdAt), 'PPp')}
-                        </span>
+                        <p className="text-sm">{comment.content}</p>
                       </div>
-                      <p className="text-sm">{comment.content}</p>
-                    </div>
-                  ))
+                    )
+                  })
                 )}
               </div>
 

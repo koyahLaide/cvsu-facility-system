@@ -19,33 +19,14 @@ import {
 } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Loader2, Send, CheckCircle, AlertCircle } from 'lucide-react'
-
-// Define enums locally for client-side use
-const CategoryValues = [
-  'ELECTRICAL',
-  'PLUMBING',
-  'STRUCTURAL',
-  'CLEANING',
-  'LANDSCAPING',
-  'HVAC',
-  'SAFETY',
-  'OBSTRUCTION',
-  'FURNITURE',
-  'EQUIPMENT',
-  'OTHER'
-] as const
-
-const PriorityValues = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const
-
-type Category = typeof CategoryValues[number]
-type Priority = typeof PriorityValues[number]
+import type { Category, Priority } from '@prisma/client'
+import { Loader2, Send, CheckCircle } from 'lucide-react'
 
 const reportSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters'),
   description: z.string().min(10, 'Description must be at least 10 characters'),
-  category: z.enum(CategoryValues),
-  priority: z.enum(PriorityValues).optional(),
+  category: z.enum(['ELECTRICAL', 'PLUMBING', 'STRUCTURAL', 'CLEANING', 'LANDSCAPING', 'HVAC', 'SAFETY', 'OBSTRUCTION', 'FURNITURE', 'EQUIPMENT', 'OTHER']),
+  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
   departmentId: z.string().min(1, 'Please select a department'),
   building: z.string().optional(),
   room: z.string().optional(),
@@ -67,56 +48,73 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
   const [isAnonymous, setIsAnonymous] = useState(false)
   const queryClient = useQueryClient()
 
-  const { data: departments = [], isLoading: isLoadingDepartments, error: departmentsError } = useQuery({
+  const { data: departments = [] } = useQuery({
     queryKey: ['departments'],
     queryFn: async () => {
-      const response = await fetch('/api/departments')
-      if (!response.ok) {
-        throw new Error('Failed to fetch departments')
-      }
+      const response = await fetch('/api/departments', {
+        credentials: 'include'
+      })
       return response.json()
-    },
-    staleTime: 5 * 60 * 1000 // Cache for 5 minutes
+    }
   })
 
   const {
     register,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors }
   } = useForm<ReportFormData>({
     resolver: zodResolver(reportSchema),
     defaultValues: {
-      title: '',
-      description: '',
       category: 'OTHER',
-      priority: 'MEDIUM',
-      departmentId: '',
-      building: '',
-      room: '',
-      floor: '',
-      specificLocation: '',
-      isAnonymous: false,
-      reporterContact: ''
+      priority: 'MEDIUM'
     }
   })
 
-  // Watch form values for controlled selects
-  const selectedCategory = watch('category')
-  const selectedPriority = watch('priority')
-  const selectedDepartment = watch('departmentId')
-
   const createReportMutation = useMutation({
     mutationFn: async (data: ReportFormData) => {
+      console.log('[ReportForm] Submitting report with data:', { ...data, hasDepartmentId: !!data.departmentId })
+
+      // First check if we have a valid session
+      const sessionCheck = await fetch('/api/auth/session', {
+        credentials: 'include'
+      })
+      const sessionData = await sessionCheck.json()
+      console.log('[ReportForm] Session check before submit:', sessionData)
+
+      if (!sessionData?.user) {
+        console.error('[ReportForm] No session found - user needs to login')
+        throw new Error('You need to be logged in to submit a report. Please log in and try again.')
+      }
+
       const response = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(data)
       })
+
       const result = await response.json()
+      console.log('[ReportForm] API response:', { status: response.status, result })
+
       if (!response.ok) {
-        throw new Error(result.error || result.details || 'Failed to create report')
+        // Handle authentication errors specifically
+        if (response.status === 401) {
+          throw new Error('Your session has expired. Please log in again.')
+        }
+        
+        // Build a detailed error message
+        const errorParts = []
+        if (result.error) errorParts.push(result.error)
+        if (result.details) errorParts.push(result.details)
+        if (result.type) errorParts.push(`Type: ${result.type}`)
+        
+        const errorMsg = errorParts.length > 0 
+          ? errorParts.join(' - ') 
+          : `Server error (${response.status})`
+          
+        console.error('[ReportForm] Report creation failed:', errorMsg, result)
+        throw new Error(errorMsg)
       }
       return result
     },
@@ -133,7 +131,7 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
     }
   })
 
-  const categories: { value: Category; label: string; icon: string }[] = [
+  const categories = [
     { value: 'ELECTRICAL', label: 'Electrical', icon: '⚡' },
     { value: 'PLUMBING', label: 'Plumbing', icon: '🚿' },
     { value: 'STRUCTURAL', label: 'Structural', icon: '🏗️' },
@@ -147,7 +145,7 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
     { value: 'OTHER', label: 'Other', icon: '📋' }
   ]
 
-  const priorities: { value: Priority; label: string; color: string }[] = [
+  const priorities = [
     { value: 'LOW', label: 'Low', color: 'text-gray-500' },
     { value: 'MEDIUM', label: 'Medium', color: 'text-yellow-500' },
     { value: 'HIGH', label: 'High', color: 'text-orange-500' },
@@ -157,9 +155,6 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
   const onSubmit = (data: ReportFormData) => {
     createReportMutation.mutate(data)
   }
-
-  // Filter out GSO from departments list
-  const availableDepartments = departments.filter((d: { code: string }) => d.code !== 'GSO')
 
   if (success && ticketNumber) {
     return (
@@ -173,7 +168,7 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
             </div>
             <h2 className="text-2xl font-bold text-green-600">Report Submitted Successfully!</h2>
             <p className="text-muted-foreground">
-              Your report has been submitted and forwarded to the General Services Office.
+              Your report has been submitted and forwarded to the department.
             </p>
             <div className="bg-muted p-4 rounded-lg inline-block">
               <p className="text-sm text-muted-foreground">Your Ticket Number</p>
@@ -254,42 +249,18 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
           {/* Department */}
           <div className="space-y-2">
             <Label htmlFor="departmentId">Department *</Label>
-            {departmentsError ? (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  Failed to load departments. Please refresh the page or contact support.
-                </AlertDescription>
-              </Alert>
-            ) : isLoadingDepartments ? (
-              <div className="flex items-center gap-2 p-3 border rounded-md bg-muted">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-sm text-muted-foreground">Loading departments...</span>
-              </div>
-            ) : availableDepartments.length === 0 ? (
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  No departments available. Please contact the administrator.
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <Select 
-                value={selectedDepartment} 
-                onValueChange={(value) => setValue('departmentId', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select department where issue is located" />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableDepartments.map((dept: { id: string; name: string; code: string }) => (
-                    <SelectItem key={dept.id} value={dept.id}>
-                      {dept.name} ({dept.code})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+            <Select onValueChange={(value) => setValue('departmentId', value)}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select department where issue is located" />
+              </SelectTrigger>
+              <SelectContent>
+                {departments.filter((d: { code: string }) => d.code !== 'GSO').map((dept: { id: string; name: string; code: string }) => (
+                  <SelectItem key={dept.id} value={dept.id}>
+                    {dept.name} ({dept.code})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {errors.departmentId && (
               <p className="text-sm text-destructive">{errors.departmentId.message}</p>
             )}
@@ -312,10 +283,7 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="category">Category *</Label>
-              <Select 
-                value={selectedCategory}
-                onValueChange={(value) => setValue('category', value as Category)}
-              >
+              <Select onValueChange={(value) => setValue('category', value as Category)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
@@ -332,7 +300,7 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
             <div className="space-y-2">
               <Label htmlFor="priority">Priority</Label>
               <Select 
-                value={selectedPriority}
+                defaultValue="MEDIUM"
                 onValueChange={(value) => setValue('priority', value as Priority)}
               >
                 <SelectTrigger>
@@ -405,7 +373,7 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
           <Button
             type="submit"
             className="w-full"
-            disabled={createReportMutation.isPending || isLoadingDepartments || availableDepartments.length === 0}
+            disabled={createReportMutation.isPending}
           >
             {createReportMutation.isPending ? (
               <>

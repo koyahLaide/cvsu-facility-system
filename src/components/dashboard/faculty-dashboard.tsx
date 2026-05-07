@@ -11,26 +11,22 @@ import { Input } from '@/components/ui/input'
 import { ReportCard } from '@/components/reports/report-card'
 import { ReportDetail } from '@/components/reports/report-detail'
 import { FileText, Clock, CheckCircle, ArrowRightCircle, Loader2, Search } from 'lucide-react'
-import { Report, ReportStatus } from '@prisma/client'
-
-interface ReportWithRelations extends Report {
-  department: { id: string; name: string; code: string }
-  reporter?: { id: string; name: string; email: string } | null
-  assignedTo?: { id: string; name: string } | null
-}
+import { ReportType } from '@/types/report'
 
 export function FacultyDashboard() {
   const { data: session } = useSession()
   const [activeTab, setActiveTab] = useState('overview')
-  const [selectedReport, setSelectedReport] = useState<ReportWithRelations | null>(null)
+  const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
 
   // Fetch department reports
   const { data: reports = [], isLoading } = useQuery({
     queryKey: ['reports'],
     queryFn: async () => {
-      const response = await fetch('/api/reports')
-      return response.json()
+      const response = await fetch('/api/reports', { credentials: 'include' })
+      if (!response.ok) throw new Error('Failed to fetch reports')
+      const data = await response.json()
+      return data.reports || []
     }
   })
 
@@ -44,13 +40,13 @@ export function FacultyDashboard() {
   })
 
   // Filter reports
-  const newReports = reports.filter((r: ReportWithRelations) => r.status === 'SUBMITTED')
-  const underReview = reports.filter((r: ReportWithRelations) => r.status === 'UNDER_REVIEW')
-  const forwardedToGSO = reports.filter((r: ReportWithRelations) => r.status === 'FORWARDED_TO_GSO')
-  const resolvedReports = reports.filter((r: ReportWithRelations) => r.status === 'RESOLVED')
+  const newReports = reports.filter((r: ReportType) => r.status === 'SUBMITTED')
+  const underReview = reports.filter((r: ReportType) => r.status === 'UNDER_REVIEW')
+  const forwardedToGSO = reports.filter((r: ReportType) => r.status === 'FORWARDED_TO_GSO')
+  const resolvedReports = reports.filter((r: ReportType) => r.status === 'RESOLVED')
 
   const filteredReports = searchQuery
-    ? reports.filter((r: ReportWithRelations) =>
+    ? reports.filter((r: ReportType) =>
         r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         r.ticketNumber.toLowerCase().includes(searchQuery.toLowerCase())
       )
@@ -170,7 +166,7 @@ export function FacultyDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {filteredReports.slice(0, 5).map((report: ReportWithRelations) => (
+                    {filteredReports.slice(0, 5).map((report: ReportType) => (
                       <ReportCard
                         key={report.id}
                         report={report}
@@ -202,7 +198,7 @@ export function FacultyDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {newReports.map((report: ReportWithRelations) => (
+                    {newReports.map((report: ReportType) => (
                       <ReportCard
                         key={report.id}
                         report={report}
@@ -233,7 +229,7 @@ export function FacultyDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {underReview.map((report: ReportWithRelations) => (
+                    {underReview.map((report: ReportType) => (
                       <ReportCard
                         key={report.id}
                         report={report}
@@ -264,7 +260,7 @@ export function FacultyDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {forwardedToGSO.map((report: ReportWithRelations) => (
+                    {forwardedToGSO.map((report: ReportType) => (
                       <ReportCard
                         key={report.id}
                         report={report}

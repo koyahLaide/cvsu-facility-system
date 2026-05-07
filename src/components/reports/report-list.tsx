@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { ReportCard } from './report-card'
 import { ReportDetail } from './report-detail'
 import { Button } from '@/components/ui/button'
@@ -14,25 +14,10 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Search, ChevronLeft, ChevronRight, Filter } from 'lucide-react'
-import { ReportStatus, Priority, Category } from '@prisma/client'
+import { Priority, Category } from '@prisma/client'
+import { ReportType } from '@/types/report'
 
-interface Report {
-  id: string
-  ticketNumber: string
-  title: string
-  description: string
-  status: ReportStatus
-  priority: Priority
-  category: Category
-  createdAt: Date | string
-  resolvedAt?: Date | string | null
-  building?: string | null
-  room?: string | null
-  floor?: string | null
-  isAnonymous: boolean
-  reporter?: { name: string } | null
-  department: { name: string; code: string }
-  assignedTo?: { name: string } | null
+type Report = ReportType & {
   images?: { id: string; url: string }[]
   _count?: { comments: number }
 }
@@ -47,7 +32,7 @@ interface PaginatedResponse {
   }
 }
 
-const statusLabels: Record<ReportStatus, string> = {
+const statusLabels: Record<string, string> = {
   SUBMITTED: 'Submitted',
   UNDER_REVIEW: 'Under Review',
   FORWARDED_TO_GSO: 'Forwarded to GSO',
@@ -93,64 +78,79 @@ export function ReportList({
 }: ReportListProps) {
   const [reports, setReports] = useState<Report[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [selectedReportId, setSelectedReportId] = useState<string | null>(null)
+  const [selectedReport, setSelectedReport] = useState<Report | null>(null)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
 
   // Filter states
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [priorityFilter, setPriorityFilter] = useState<string>('all')
 
-  const fetchReports = async () => {
+  const externalFiltersKey = JSON.stringify(externalFilters)
+
+  const fetchReports = useCallback(async () => {
     setIsLoading(true)
     try {
       const params = new URLSearchParams({
         page: page.toString(),
         limit: '10',
-        ...(search && { search }),
+        ...(debouncedSearch && { search: debouncedSearch }),
         ...(statusFilter !== 'all' && { status: statusFilter }),
         ...(categoryFilter !== 'all' && { category: categoryFilter }),
         ...(priorityFilter !== 'all' && { priority: priorityFilter }),
         ...externalFilters,
       })
 
-      const response = await fetch(`${fetchUrl}?${params}`)
-      const data: PaginatedResponse = await response.json()
+      const response = await fetch(`${fetchUrl}?${params}`, {
+        credentials: 'include'
+      })
 
-      setReports(data.reports)
-      setTotalPages(data.pagination.totalPages)
-      setTotal(data.pagination.total)
+      if (!response.ok) {
+        setReports([])
+        setTotal(0)
+        setTotalPages(1)
+        return
+      }
+
+      const data: PaginatedResponse = await response.json()
+      setReports(data.reports || [])
+      setTotalPages(data.pagination?.totalPages || 1)
+      setTotal(data.pagination?.total || 0)
     } catch (error) {
       console.error('Error fetching reports:', error)
     } finally {
       setIsLoading(false)
     }
-  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, debouncedSearch, statusFilter, categoryFilter, priorityFilter, fetchUrl, externalFiltersKey])
 
   useEffect(() => {
     fetchReports()
-  }, [page, statusFilter, categoryFilter, priorityFilter])
+  }, [fetchReports])
 
+  // Debounce search and reset to page 1
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (search !== undefined) {
-        setPage(1)
-        fetchReports()
-      }
+      setDebouncedSearch(search)
+      setPage(1)
     }, 300)
     return () => clearTimeout(timer)
   }, [search])
 
-  if (selectedReportId) {
+  if (selectedReport) {
     return (
       <ReportDetail
-        reportId={selectedReportId}
-        onBack={() => {
-          setSelectedReportId(null)
-          fetchReports()
+        report={selectedReport}
+        open={true}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedReport(null)
+            fetchReports()
+          }
         }}
       />
     )
@@ -173,7 +173,7 @@ export function ReportList({
 
           <div className="flex gap-2 flex-wrap sm:flex-nowrap">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[140px]">
+              <SelectTrigger className="w-35">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -187,7 +187,7 @@ export function ReportList({
             </Select>
 
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-[140px]">
+              <SelectTrigger className="w-35">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
               <SelectContent>
@@ -201,7 +201,7 @@ export function ReportList({
             </Select>
 
             <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-              <SelectTrigger className="w-[120px]">
+              <SelectTrigger className="w-30">
                 <SelectValue placeholder="Priority" />
               </SelectTrigger>
               <SelectContent>
@@ -246,7 +246,7 @@ export function ReportList({
             <ReportCard
               key={report.id}
               report={report}
-              onClick={() => setSelectedReportId(report.id)}
+              onClick={() => setSelectedReport(report)}
             />
           ))}
         </div>

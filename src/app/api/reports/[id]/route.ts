@@ -2,16 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { z } from 'zod'
 
-const feedbackSchema = z.object({
-  rating: z.number().min(1).max(5),
-  responseTime: z.number().min(1).max(5),
-  serviceQuality: z.number().min(1).max(5),
-  comment: z.string().optional()
-})
-
-export async function POST(
+export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -22,47 +14,41 @@ export async function POST(
     }
 
     const { id } = await params
-    const body = await request.json()
-    const validatedData = feedbackSchema.parse(body)
 
-    // Check if report exists and belongs to user
     const report = await prisma.report.findUnique({
       where: { id },
-      include: { feedback: true }
+      include: {
+        department: true,
+        reporter: { select: { id: true, name: true, email: true } },
+        assignedTo: { select: { id: true, name: true } },
+        images: true,
+        statusHistory: {
+          include: { changedBy: { select: { id: true, name: true, role: true } } },
+          orderBy: { createdAt: 'desc' }
+        },
+        comments: {
+          where: session.user.role === 'STUDENT' ? { isInternal: false } : {},
+          include: { author: { select: { id: true, name: true, role: true } } },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
     })
 
     if (!report) {
       return NextResponse.json({ error: 'Report not found' }, { status: 404 })
     }
 
-    // Only the reporter can submit feedback
-    if (report.reporterId !== session.user.id) {
-      return NextResponse.json({ error: 'Not authorized to submit feedback for this report' }, { status: 403 })
+    if (session.user.role === 'STUDENT' && report.reporterId !== session.user.id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    // Check if feedback already exists
-    if (report.feedback) {
-      return NextResponse.json({ error: 'Feedback already submitted' }, { status: 400 })
+    if (session.user.role === 'FACULTY' && report.departmentId !== session.user.departmentId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    // Create feedback
-    const feedback = await prisma.feedback.create({
-      data: {
-        rating: validatedData.rating,
-        responseTime: validatedData.responseTime,
-        serviceQuality: validatedData.serviceQuality,
-        comment: validatedData.comment,
-        reportId: id,
-        userId: session.user.id
-      }
-    })
-
-    return NextResponse.json(feedback, { status: 201 })
+    return NextResponse.json(JSON.parse(JSON.stringify(report)))
   } catch (error) {
-    console.error('Error creating feedback:', error)
-    return NextResponse.json(
-      { error: 'Failed to create feedback' },
-      { status: 500 }
-    )
+    console.error('Error fetching report:', error)
+    return NextResponse.json({ error: 'Failed to fetch report' }, { status: 500 })
   }
 }
