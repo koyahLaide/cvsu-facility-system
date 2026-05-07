@@ -276,21 +276,26 @@ export async function POST(request: NextRequest) {
     console.log('[Reports API POST] Report created successfully:', report.id)
     console.log('[Reports API POST] ====== END SUCCESS ======')
 
-    // Create notification for department faculty
+    // Notify department faculty and all GSO_STAFF of the new report
     try {
-      const facultyUsers = await prisma.user.findMany({
-        where: {
-          departmentId: validatedData.departmentId,
-          role: 'FACULTY'
-        },
-        select: { id: true }
-      })
-      
-      if (facultyUsers.length > 0) {
+      const [facultyUsers, gsoUsers] = await Promise.all([
+        prisma.user.findMany({
+          where: { departmentId: validatedData.departmentId, role: 'FACULTY' },
+          select: { id: true }
+        }),
+        prisma.user.findMany({
+          where: { role: 'GSO_STAFF' },
+          select: { id: true }
+        })
+      ])
+
+      const recipients = [...facultyUsers, ...gsoUsers]
+
+      if (recipients.length > 0) {
         await prisma.notification.createMany({
-          data: facultyUsers.map((user) => ({
+          data: recipients.map((user) => ({
             title: 'New Report Submitted',
-            message: `New report "${validatedData.title}" has been submitted to your department.`,
+            message: `New report "${validatedData.title}" has been submitted.`,
             type: 'NEW_REPORT',
             userId: user.id,
             reportId: report.id
@@ -299,7 +304,6 @@ export async function POST(request: NextRequest) {
       }
     } catch (notifError) {
       console.error('[Reports API POST] Error creating notifications:', notifError)
-      // Don't fail the request if notifications fail
     }
 
     // Return the report with ticket number

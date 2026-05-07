@@ -20,7 +20,8 @@ export function NotificationBell() {
   const { data, isLoading } = useQuery({
     queryKey: ['notifications'],
     queryFn: async () => {
-      const response = await fetch('/api/notifications')
+      const response = await fetch('/api/notifications', { credentials: 'include' })
+      if (!response.ok) return { notifications: [], unreadCount: 0 }
       return response.json()
     },
     refetchInterval: 30000 // Refetch every 30 seconds
@@ -31,6 +32,7 @@ export function NotificationBell() {
       const response = await fetch('/api/notifications', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ notificationId, markAllRead })
       })
       return response.json()
