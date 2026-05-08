@@ -31,7 +31,8 @@ import {
   Send,
   MessageCircle,
   History,
-  Loader2
+  Loader2,
+  Star
 } from 'lucide-react'
 import { Priority, Category } from '@prisma/client'
 import { format } from 'date-fns'
@@ -368,7 +369,39 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
               </div>
             </div>
 
-            {/* Feedback Section — shown to reporter when report is resolved and no feedback yet */}
+            {/* Feedback display — shown to GSO/ADMIN/FACULTY when feedback exists */}
+            {report.feedback && (userRole === 'GSO_STAFF' || userRole === 'ADMIN' || userRole === 'FACULTY') && (
+              <>
+                <Separator />
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                    <Label>Student Feedback</Label>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 text-sm">
+                    {[
+                      { label: 'Overall', value: report.feedback.rating },
+                      { label: 'Response Time', value: report.feedback.responseTime },
+                      { label: 'Service Quality', value: report.feedback.serviceQuality }
+                    ].map(({ label, value }) => (
+                      <div key={label} className="bg-muted/50 rounded p-2 text-center">
+                        <p className="text-xs text-muted-foreground">{label}</p>
+                        <div className="flex justify-center gap-0.5 mt-1">
+                          {[1,2,3,4,5].map((s) => (
+                            <Star key={s} className={`w-3 h-3 ${s <= value ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {report.feedback.comment && (
+                    <p className="text-sm text-muted-foreground italic">"{report.feedback.comment}"</p>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Feedback form — shown to reporter when resolved and no feedback yet */}
             {report.status === 'RESOLVED' &&
               !report.feedback &&
               session?.user?.id === report.reporter?.id && (

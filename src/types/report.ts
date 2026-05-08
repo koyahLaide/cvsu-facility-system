@@ -56,5 +56,12 @@ export interface ReportType {
     createdAt: string | Date
     author: { id: string; name: string; role: string }
   }>
-  feedback?: { id: string } | null
+  feedback?: {
+    id: string
+    rating: number
+    responseTime: number
+    serviceQuality: number
+    comment?: string | null
+    createdAt: string | Date
+  } | null
 }
