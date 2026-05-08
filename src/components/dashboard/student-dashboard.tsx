@@ -10,7 +10,8 @@ import { Badge } from '@/components/ui/badge'
 import { ReportForm } from '@/components/reports/report-form'
 import { ReportCard } from '@/components/reports/report-card'
 import { ReportDetail } from '@/components/reports/report-detail'
-import { Plus, FileText, Clock, CheckCircle, AlertCircle, Loader2 } from 'lucide-react'
+import { FeedbackForm } from '@/components/reports/feedback-form'
+import { Plus, FileText, Clock, CheckCircle, AlertCircle, Loader2, Star } from 'lucide-react'
 import { ReportType } from '@/types/report'
 
 export function StudentDashboard() {
@@ -46,6 +47,7 @@ export function StudentDashboard() {
     ['SUBMITTED', 'ACKNOWLEDGED', 'IN_PROGRESS'].includes(r.status)
   )
   const resolvedReports = reports.filter((r: ReportType) => r.status === 'RESOLVED')
+  const awaitingFeedback = resolvedReports.filter((r: ReportType) => !r.feedback)
 
   // Get role display name
   const getRoleDisplayName = () => {
@@ -173,6 +175,35 @@ export function StudentDashboard() {
                   </p>
                 </CardContent>
               </Card>
+
+              {/* Pending Feedback */}
+              {awaitingFeedback.length > 0 && (
+                <Card className="border-yellow-200 bg-yellow-50 dark:bg-yellow-950/20 dark:border-yellow-800">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-yellow-800 dark:text-yellow-300">
+                      <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+                      Rate Our Service
+                    </CardTitle>
+                    <CardDescription>
+                      {awaitingFeedback.length} resolved report{awaitingFeedback.length > 1 ? 's' : ''} awaiting your feedback
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {awaitingFeedback.map((report: ReportType) => (
+                      <div key={report.id} className="space-y-2">
+                        <p className="text-sm font-medium">
+                          <span className="font-mono text-muted-foreground">{report.ticketNumber}</span>
+                          {' — '}{report.title}
+                        </p>
+                        <FeedbackForm
+                          reportId={report.id}
+                          onSuccess={() => refetch()}
+                        />
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Recent Reports */}
               <Card>

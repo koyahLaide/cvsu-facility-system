@@ -36,6 +36,7 @@ import {
 import { Priority, Category } from '@prisma/client'
 import { format } from 'date-fns'
 import { ReportType } from '@/types/report'
+import { FeedbackForm } from '@/components/reports/feedback-form'
 
 interface ReportDetailProps {
   report: ReportType | null
@@ -366,6 +367,21 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                 </Button>
               </div>
             </div>
+
+            {/* Feedback Section — shown to reporter when report is resolved and no feedback yet */}
+            {report.status === 'RESOLVED' &&
+              !report.feedback &&
+              session?.user?.id === report.reporter?.id && (
+                <>
+                  <Separator />
+                  <FeedbackForm
+                    reportId={report.id}
+                    onSuccess={() => {
+                      queryClient.invalidateQueries({ queryKey: ['reports'] })
+                    }}
+                  />
+                </>
+              )}
           </div>
         </ScrollArea>
       </DialogContent>

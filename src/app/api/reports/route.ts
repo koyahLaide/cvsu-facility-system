@@ -112,6 +112,7 @@ export async function GET(request: NextRequest) {
             select: { id: true, name: true }
           },
           images: true,
+          feedback: { select: { id: true } },
           statusHistory: {
             include: {
               changedBy: { select: { id: true, name: true, role: true } }
