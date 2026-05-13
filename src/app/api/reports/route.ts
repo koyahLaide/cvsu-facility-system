@@ -15,7 +15,9 @@ const createReportSchema = z.object({
   floor: z.string().optional(),
   specificLocation: z.string().optional(),
   isAnonymous: z.boolean().optional(),
-  reporterContact: z.string().optional()
+  reporterContact: z.string().optional(),
+  documentUrl: z.string().optional(),
+  imageUrl: z.string().optional()
 })
 
 // Generate ticket number: CvSU-YYYY-MM-XXXX
@@ -150,79 +152,50 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  console.log('[Reports API POST] ====== START ======')
-  console.log('[Reports API POST] Request received at:', new Date().toISOString())
-
   try {
-    let session
-    try {
-      session = await getServerSession(authOptions)
-      console.log('[Reports API POST] Session:', session ? JSON.stringify({
-        id: session.user?.id,
-        email: session.user?.email,
-        role: session.user?.role
-      }) : 'No session')
-    } catch (sessionError) {
-      console.error('[Reports API POST] Session error:', sessionError)
-      return NextResponse.json({ 
-        error: 'Session error', 
-        details: sessionError instanceof Error ? sessionError.message : String(sessionError) 
-      }, { status: 500 })
-    }
+    const session = await getServerSession(authOptions)
 
     if (!session?.user) {
-      console.log('[Reports API POST] No session user - returning 401')
-      return NextResponse.json({ 
-        error: 'Unauthorized', 
-        details: 'Please log in again. No session found.' 
+      return NextResponse.json({
+        error: 'Unauthorized',
+        details: 'Please log in again. No session found.'
       }, { status: 401 })
     }
 
     if (!session.user.id) {
-      console.log('[Reports API POST] No user ID in session - returning 401')
-      return NextResponse.json({ 
-        error: 'Unauthorized', 
-        details: 'User ID not found in session' 
+      return NextResponse.json({
+        error: 'Unauthorized',
+        details: 'User ID not found in session'
       }, { status: 401 })
     }
 
     let body
     try {
       body = await request.json()
-      console.log('[Reports API POST] Request body:', JSON.stringify(body, null, 2))
-    } catch (parseError) {
-      console.error('[Reports API POST] Failed to parse body:', parseError)
-      return NextResponse.json({ 
-        error: 'Invalid request body', 
-        details: parseError instanceof Error ? parseError.message : 'Could not parse JSON' 
-      }, { status: 400 })
+    } catch {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
-    
+
     let validatedData
     try {
       validatedData = createReportSchema.parse(body)
-      console.log('[Reports API POST] Validation passed:', JSON.stringify(validatedData, null, 2))
     } catch (validationError) {
-      console.error('[Reports API POST] Validation error:', validationError)
-      return NextResponse.json({ 
-        error: 'Validation failed', 
+      return NextResponse.json({
+        error: 'Validation failed',
         details: validationError instanceof Error ? validationError.message : 'Invalid data'
       }, { status: 400 })
     }
 
-    // Generate ticket number and create report with retry logic
-    console.log('[Reports API POST] Creating report in database...')
-    
-    let report = null
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let report: any = null
     let attempts = 0
     const maxAttempts = 5
-    
+
     while (attempts < maxAttempts && !report) {
       attempts++
       try {
         const ticketNumber = await generateTicketNumber()
-        console.log(`[Reports API POST] Attempt ${attempts}: Generated ticket:`, ticketNumber)
-        
+
         report = await prisma.report.create({
           data: {
             ticketNumber,
@@ -238,6 +211,10 @@ export async function POST(request: NextRequest) {
             reporterName: validatedData.isAnonymous ? 'Anonymous' : null,
             reporterContact: validatedData.reporterContact || null,
             reporterId: session.user.id,
+            documentUrl: validatedData.documentUrl || null,
+            images: validatedData.imageUrl
+              ? { create: [{ url: validatedData.imageUrl }] }
+              : undefined,
             statusHistory: {
               create: {
                 status: 'SUBMITTED',
@@ -248,21 +225,18 @@ export async function POST(request: NextRequest) {
           },
           include: {
             department: true,
-            statusHistory: true
+            statusHistory: true,
+            images: true
           }
         })
       } catch (createError: unknown) {
-        // Check if it's a unique constraint error on ticketNumber
         const errorMessage = createError instanceof Error ? createError.message : ''
         if (errorMessage.includes('Unique constraint failed') && errorMessage.includes('ticketNumber')) {
-          console.warn(`[Reports API POST] Ticket number collision on attempt ${attempts}, retrying...`)
           if (attempts >= maxAttempts) {
             throw new Error('Failed to generate unique ticket number after multiple attempts')
           }
-          // Wait a bit before retrying to avoid race condition
           await new Promise(resolve => setTimeout(resolve, 100))
         } else {
-          // Re-throw other errors
           throw createError
         }
       }
@@ -271,9 +245,6 @@ export async function POST(request: NextRequest) {
     if (!report) {
       throw new Error('Failed to create report after multiple attempts')
     }
-
-    console.log('[Reports API POST] Report created successfully:', report.id)
-    console.log('[Reports API POST] ====== END SUCCESS ======')
 
     // Notify department faculty and all GSO_STAFF of the new report
     try {

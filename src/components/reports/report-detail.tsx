@@ -32,7 +32,9 @@ import {
   MessageCircle,
   History,
   Loader2,
-  Star
+  Star,
+  FileText,
+  ImageIcon
 } from 'lucide-react'
 import { Priority } from '@prisma/client'
 import { format } from 'date-fns'
@@ -228,6 +230,53 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                 <div className="text-sm">
                   <Label className="text-muted-foreground">Assigned to</Label>
                   <span className="ml-2">{report.assignedTo.name}</span>
+                </div>
+              )}
+
+              {/* Supporting Document */}
+              {report.documentUrl && (
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5" />
+                    Supporting Document
+                  </Label>
+                  <a
+                    href={report.documentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 hover:underline"
+                  >
+                    <FileText className="w-4 h-4" />
+                    Download Attached Document
+                  </a>
+                </div>
+              )}
+
+              {/* Photos */}
+              {report.images && report.images.length > 0 && (
+                <div className="space-y-2">
+                  <Label className="text-muted-foreground flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    Photos
+                  </Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {report.images.map((img) => (
+                      <a
+                        key={img.id}
+                        href={img.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block rounded-lg overflow-hidden border hover:opacity-90 transition-opacity"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={img.url}
+                          alt={img.caption || 'Report photo'}
+                          className="w-full h-36 object-cover"
+                        />
+                      </a>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

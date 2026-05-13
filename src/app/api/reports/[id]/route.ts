@@ -22,6 +22,7 @@ export async function GET(
         reporter: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true } },
         images: true,
+        feedback: { select: { id: true, rating: true, responseTime: true, serviceQuality: true, comment: true, createdAt: true } },
         statusHistory: {
           include: { changedBy: { select: { id: true, name: true, role: true } } },
           orderBy: { createdAt: 'desc' }

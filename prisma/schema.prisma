@@ -106,6 +106,9 @@ model Report {
   floor           String?
   specificLocation String?
   
+  // File attachments
+  documentUrl     String?      // Required supporting document (PDF/DOCX) uploaded by reporter
+
   // Anonymous reporting
   isAnonymous     Boolean      @default(false)
   reporterName    String?      // For anonymous, this is null or "Anonymous"

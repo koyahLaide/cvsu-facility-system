@@ -42,6 +42,13 @@ export interface ReportType {
     id: string
     name: string
   } | null
+  documentUrl?: string | null
+  images?: Array<{
+    id: string
+    url: string
+    caption?: string | null
+    createdAt: string | Date
+  }>
   statusHistory?: Array<{
     id: string
     status: ReportStatus
