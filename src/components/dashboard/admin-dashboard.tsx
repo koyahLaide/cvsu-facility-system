@@ -66,9 +66,6 @@ export function AdminDashboard() {
     description: ''
   })
 
-  // Debug session
-  console.log('[AdminDashboard] Session status:', status, 'Session:', session ? session.user?.email : 'null')
-
   // Fetch all reports
   const { data: reports = [], isLoading } = useQuery<ReportType[]>({
     queryKey: ['reports'],
@@ -98,14 +95,11 @@ export function AdminDashboard() {
   const { data: departments = [], isLoading: departmentsLoading } = useQuery<Department[]>({
     queryKey: ['departments'],
     queryFn: async () => {
-      console.log('[AdminDashboard] Fetching departments...')
       const response = await fetch('/api/departments', {
         credentials: 'include'
       })
       const data = await response.json()
-      console.log('[AdminDashboard] Departments response:', response.status, data)
       if (!response.ok) {
-        console.error('Departments API error:', response.status, data)
         return []
       }
       if (!Array.isArray(data)) {

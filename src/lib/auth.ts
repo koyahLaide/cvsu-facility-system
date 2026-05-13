@@ -32,10 +32,7 @@ export const authOptions: NextAuthOptions = {
         password: { label: 'Password', type: 'password' }
       },
       async authorize(credentials) {
-        console.log('[Auth] Authorizing user:', credentials?.email)
-        
         if (!credentials?.email || !credentials?.password) {
-          console.log('[Auth] Missing credentials')
           return null
         }
 
@@ -44,10 +41,7 @@ export const authOptions: NextAuthOptions = {
           include: { department: true }
         })
 
-        console.log('[Auth] User found:', user ? { id: user.id, email: user.email, role: user.role, isActive: user.isActive } : 'Not found')
-
         if (!user || !user.isActive) {
-          console.log('[Auth] User not found or inactive')
           return null
         }
 
@@ -56,13 +50,10 @@ export const authOptions: NextAuthOptions = {
           user.password
         )
 
-        console.log('[Auth] Password match:', passwordMatch)
-
         if (!passwordMatch) {
           return null
         }
 
-        console.log('[Auth] Authorization successful for:', user.email)
         return {
           id: user.id,
           email: user.email,
@@ -75,7 +66,6 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user }) {
-      console.log('[Auth JWT] Callback - user:', user ? 'present' : 'not present')
       if (user) {
         token.id = user.id
         token.role = (user as unknown as { role: string }).role
@@ -84,7 +74,6 @@ export const authOptions: NextAuthOptions = {
       return token
     },
     async session({ session, token }) {
-      console.log('[Auth Session] Callback - token:', token ? 'present' : 'not present')
       if (session.user) {
         session.user.id = token.id
         session.user.role = token.role
@@ -132,5 +121,5 @@ export const authOptions: NextAuthOptions = {
       }
     }
   },
-  debug: true
+  debug: false
 }
