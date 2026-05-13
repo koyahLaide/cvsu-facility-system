@@ -8,7 +8,6 @@ import { Prisma } from '@prisma/client'
 const createReportSchema = z.object({
   title: z.string().min(5),
   description: z.string().min(10),
-  category: z.enum(['ELECTRICAL', 'PLUMBING', 'STRUCTURAL', 'CLEANING', 'LANDSCAPING', 'HVAC', 'SAFETY', 'OBSTRUCTION', 'FURNITURE', 'EQUIPMENT', 'OTHER']),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
   departmentId: z.string(),
   building: z.string().optional(),
@@ -229,7 +228,6 @@ export async function POST(request: NextRequest) {
             ticketNumber,
             title: validatedData.title,
             description: validatedData.description,
-            category: validatedData.category,
             priority: validatedData.priority || 'MEDIUM',
             departmentId: validatedData.departmentId,
             building: validatedData.building || null,

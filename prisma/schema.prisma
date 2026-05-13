@@ -41,17 +41,11 @@ enum Priority {
 
 // Category of maintenance issues
 enum Category {
-  ELECTRICAL
+  CARPENTRY
+  MASONRY
   PLUMBING
-  STRUCTURAL
-  CLEANING
-  LANDSCAPING
-  HVAC
-  SAFETY
-  OBSTRUCTION
-  FURNITURE
-  EQUIPMENT
-  OTHER
+  ELECTRICAL
+  AUXILIARY
 }
 
 // Departments in CvSU
@@ -102,7 +96,7 @@ model Report {
   ticketNumber    String       @unique // Format: CvSU-YYYY-MM-XXXX
   title           String
   description     String
-  category        Category     @default(OTHER)
+  category        Category?
   priority        Priority     @default(MEDIUM)
   status          ReportStatus @default(SUBMITTED)
   

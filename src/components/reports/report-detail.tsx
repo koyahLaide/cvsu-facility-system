@@ -34,7 +34,7 @@ import {
   Loader2,
   Star
 } from 'lucide-react'
-import { Priority, Category } from '@prisma/client'
+import { Priority } from '@prisma/client'
 import { format } from 'date-fns'
 import { ReportType } from '@/types/report'
 import { FeedbackForm } from '@/components/reports/feedback-form'
@@ -67,18 +67,12 @@ const statusLabels: Record<string, string> = {
   CLOSED: 'Closed'
 }
 
-const categoryIcons: Record<Category, string> = {
-  ELECTRICAL: '⚡',
+const categoryIcons: Record<string, string> = {
+  CARPENTRY: '🪵',
+  MASONRY: '🧱',
   PLUMBING: '🚿',
-  STRUCTURAL: '🏗️',
-  CLEANING: '🧹',
-  LANDSCAPING: '🌳',
-  HVAC: '❄️',
-  SAFETY: '⚠️',
-  OBSTRUCTION: '🚧',
-  FURNITURE: '🪑',
-  EQUIPMENT: '🔧',
-  OTHER: '📋'
+  ELECTRICAL: '⚡',
+  AUXILIARY: '🔧',
 }
 
 const priorityColors: Record<Priority, string> = {
@@ -93,6 +87,7 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
   const [comment, setComment] = useState('')
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null)
   const [statusNotes, setStatusNotes] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const queryClient = useQueryClient()
 
   // Fetch comments
@@ -118,6 +113,22 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
     onSuccess: () => {
       setComment('')
       queryClient.invalidateQueries({ queryKey: ['comments', report?.id] })
+    }
+  })
+
+  // Update category mutation (GSO/ADMIN only)
+  const updateCategoryMutation = useMutation({
+    mutationFn: async (category: string) => {
+      const response = await fetch(`/api/reports/${report?.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category })
+      })
+      return response.json()
+    },
+    onSuccess: () => {
+      setSelectedCategory(null)
+      queryClient.invalidateQueries({ queryKey: ['reports'] })
     }
   })
 
@@ -177,7 +188,9 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
           </div>
           <DialogTitle className="text-xl">{report.title}</DialogTitle>
           <DialogDescription>
-            {categoryIcons[report.category]} {report.category.replace('_', ' ')}
+            {report.category
+              ? `${categoryIcons[report.category] ?? '📋'} ${report.category}`
+              : 'Category not yet assigned'}
           </DialogDescription>
         </DialogHeader>
 
@@ -264,6 +277,47 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                   onChange={(e) => setStatusNotes(e.target.value)}
                   className="min-h-20"
                 />
+              </div>
+            )}
+
+            {/* Category Assignment — GSO/ADMIN only */}
+            {(userRole === 'GSO_STAFF' || userRole === 'ADMIN') && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Label>Assign Category</Label>
+                  {report.category && (
+                    <Badge variant="outline">
+                      {categoryIcons[report.category] ?? '📋'} {report.category}
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Select
+                    value={selectedCategory || ''}
+                    onValueChange={(v) => setSelectedCategory(v)}
+                  >
+                    <SelectTrigger className="w-48">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(['CARPENTRY', 'MASONRY', 'PLUMBING', 'ELECTRICAL', 'AUXILIARY'] as const).map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {categoryIcons[cat]} {cat.charAt(0) + cat.slice(1).toLowerCase()}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    onClick={() => updateCategoryMutation.mutate(selectedCategory!)}
+                    disabled={!selectedCategory || updateCategoryMutation.isPending}
+                  >
+                    {updateCategoryMutation.isPending ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      'Assign'
+                    )}
+                  </Button>
+                </div>
               </div>
             )}
 

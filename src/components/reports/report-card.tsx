@@ -10,7 +10,7 @@ import {
   Building2,
   Eye
 } from 'lucide-react'
-import { Priority, Category } from '@prisma/client'
+import { Priority } from '@prisma/client'
 import { ReportType } from '@/types/report'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -49,18 +49,12 @@ const priorityColors: Record<Priority, string> = {
   URGENT: 'border-l-red-500 animate-pulse'
 }
 
-const categoryIcons: Record<Category, string> = {
-  ELECTRICAL: '⚡',
+const categoryIcons: Record<string, string> = {
+  CARPENTRY: '🪵',
+  MASONRY: '🧱',
   PLUMBING: '🚿',
-  STRUCTURAL: '🏗️',
-  CLEANING: '🧹',
-  LANDSCAPING: '🌳',
-  HVAC: '❄️',
-  SAFETY: '⚠️',
-  OBSTRUCTION: '🚧',
-  FURNITURE: '🪑',
-  EQUIPMENT: '🔧',
-  OTHER: '📋'
+  ELECTRICAL: '⚡',
+  AUXILIARY: '🔧',
 }
 
 export function ReportCard({ report, onViewDetails, onClick }: ReportCardProps) {
@@ -93,7 +87,7 @@ export function ReportCard({ report, onViewDetails, onClick }: ReportCardProps) 
             <h3 className="font-semibold text-lg line-clamp-1">{report.title}</h3>
           </div>
           <div className="text-2xl">
-            {categoryIcons[report.category]}
+            {report.category ? (categoryIcons[report.category] ?? '📋') : '❓'}
           </div>
         </div>
       </CardHeader>

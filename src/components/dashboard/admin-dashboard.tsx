@@ -35,7 +35,8 @@ import {
   BarChart3,
   Loader2,
   Search,
-  Plus
+  Plus,
+  Users
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { ReportType } from '@/types/report'
@@ -56,6 +57,8 @@ export function AdminDashboard() {
   const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [isAddDeptOpen, setIsAddDeptOpen] = useState(false)
+  const [isAddUserOpen, setIsAddUserOpen] = useState(false)
+  const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'GSO_STAFF' as 'GSO_STAFF' | 'ADMIN' })
   const [newDept, setNewDept] = useState({
     name: '',
     code: '',
@@ -148,6 +151,58 @@ export function AdminDashboard() {
     }
   })
 
+  // GSO users query
+  const { data: gsoUsers = [], isLoading: usersLoading, refetch: refetchUsers } = useQuery({
+    queryKey: ['gso-users'],
+    queryFn: async () => {
+      const response = await fetch('/api/admin/users', { credentials: 'include' })
+      if (!response.ok) return []
+      return response.json()
+    },
+    enabled: !!session?.user && session.user.role === 'ADMIN'
+  })
+
+  const createUserMutation = useMutation({
+    mutationFn: async (data: typeof newUser) => {
+      const response = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data)
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Failed to create user')
+      return result
+    },
+    onSuccess: () => {
+      refetchUsers()
+      setIsAddUserOpen(false)
+      setNewUser({ name: '', email: '', password: '', role: 'GSO_STAFF' })
+      toast({ title: 'Success', description: 'GSO account created successfully' })
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+    }
+  })
+
+  const deactivateUserMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const response = await fetch(`/api/admin/users?id=${userId}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      })
+      if (!response.ok) throw new Error('Failed to deactivate')
+      return response.json()
+    },
+    onSuccess: () => {
+      refetchUsers()
+      toast({ title: 'Success', description: 'Account deactivated' })
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+    }
+  })
+
   const handleAddDepartment = () => {
     if (!newDept.name.trim() || !newDept.code.trim()) {
       toast({
@@ -201,10 +256,14 @@ export function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="reports">Reports</TabsTrigger>
             <TabsTrigger value="departments">Departments</TabsTrigger>
+            <TabsTrigger value="users">
+              <Users className="w-4 h-4 mr-1" />
+              Users
+            </TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
 
@@ -460,6 +519,129 @@ export function AdminDashboard() {
                         <Badge variant="secondary">
                           {(reports || []).filter((r: ReportType) => r.departmentId === dept.id).length} reports
                         </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Users Tab */}
+          <TabsContent value="users" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex justify-between items-center">
+                  <div>
+                    <CardTitle>GSO Personnel Accounts</CardTitle>
+                    <CardDescription>Manage GSO staff and admin accounts</CardDescription>
+                  </div>
+                  <Dialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen}>
+                    <DialogTrigger asChild>
+                      <Button>
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add GSO Account
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Create GSO Account</DialogTitle>
+                        <DialogDescription>Create a new account for GSO personnel.</DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="user-name">Full Name *</Label>
+                          <Input
+                            id="user-name"
+                            placeholder="e.g., Juan dela Cruz"
+                            value={newUser.name}
+                            onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="user-email">Email *</Label>
+                          <Input
+                            id="user-email"
+                            type="email"
+                            placeholder="e.g., gso.staff@cvsu.edu.ph"
+                            value={newUser.email}
+                            onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="user-password">Password *</Label>
+                          <Input
+                            id="user-password"
+                            type="password"
+                            placeholder="Minimum 8 characters"
+                            value={newUser.password}
+                            onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="user-role">Role *</Label>
+                          <Select
+                            value={newUser.role}
+                            onValueChange={(v) => setNewUser({ ...newUser, role: v as 'GSO_STAFF' | 'ADMIN' })}
+                          >
+                            <SelectTrigger id="user-role">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="GSO_STAFF">GSO Personnel</SelectItem>
+                              <SelectItem value="ADMIN">GSO Admin</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsAddUserOpen(false)}>Cancel</Button>
+                        <Button
+                          onClick={() => createUserMutation.mutate(newUser)}
+                          disabled={!newUser.name || !newUser.email || !newUser.password || createUserMutation.isPending}
+                        >
+                          {createUserMutation.isPending ? (
+                            <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Creating...</>
+                          ) : 'Create Account'}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {usersLoading ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : gsoUsers.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">No GSO accounts found.</div>
+                ) : (
+                  <div className="space-y-3">
+                    {gsoUsers.map((user: { id: string; name: string; email: string; role: string; isActive: boolean; createdAt: string }) => (
+                      <div key={user.id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div>
+                          <p className="font-semibold">{user.name}</p>
+                          <p className="text-sm text-muted-foreground">{user.email}</p>
+                          <div className="flex gap-2 mt-1">
+                            <Badge variant={user.role === 'ADMIN' ? 'default' : 'secondary'}>
+                              {user.role === 'ADMIN' ? 'GSO Admin' : 'GSO Personnel'}
+                            </Badge>
+                            <Badge variant={user.isActive ? 'outline' : 'destructive'}>
+                              {user.isActive ? 'Active' : 'Inactive'}
+                            </Badge>
+                          </div>
+                        </div>
+                        {user.isActive && user.id !== session?.user?.id && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => deactivateUserMutation.mutate(user.id)}
+                            disabled={deactivateUserMutation.isPending}
+                          >
+                            Deactivate
+                          </Button>
+                        )}
                       </div>
                     ))}
                   </div>

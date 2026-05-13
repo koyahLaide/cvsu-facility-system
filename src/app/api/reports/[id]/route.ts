@@ -4,7 +4,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -50,5 +50,47 @@ export async function GET(
   } catch (error) {
     console.error('Error fetching report:', error)
     return NextResponse.json({ error: 'Failed to fetch report' }, { status: 500 })
+  }
+}
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (session.user.role !== 'GSO_STAFF' && session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    const { id } = await params
+    const { category } = await request.json()
+    const validCategories = ['CARPENTRY', 'MASONRY', 'PLUMBING', 'ELECTRICAL', 'AUXILIARY']
+    if (!validCategories.includes(category)) {
+      return NextResponse.json({ error: 'Invalid category' }, { status: 400 })
+    }
+    const report = await prisma.report.update({
+      where: { id },
+      data: { category },
+      include: {
+        department: true,
+        reporter: { select: { id: true, name: true, email: true } },
+        assignedTo: { select: { id: true, name: true } },
+        images: true,
+        feedback: { select: { id: true, rating: true, responseTime: true, serviceQuality: true, comment: true, createdAt: true } },
+        statusHistory: {
+          include: { changedBy: { select: { id: true, name: true, role: true } } },
+          orderBy: { createdAt: 'desc' }
+        },
+        comments: {
+          include: { author: { select: { id: true, name: true, role: true } } },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    })
+    return NextResponse.json(JSON.parse(JSON.stringify(report)))
+  } catch (error) {
+    console.error('Error updating category:', error)
+    return NextResponse.json({ error: 'Failed to update category' }, { status: 500 })
   }
 }

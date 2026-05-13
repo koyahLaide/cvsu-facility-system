@@ -96,21 +96,20 @@ export function GSODashboard() {
     filteredReports = filteredReports.filter((r: ReportType) => r.status === statusFilter)
   }
   if (categoryFilter !== 'all') {
-    filteredReports = filteredReports.filter((r: ReportType) => r.category === categoryFilter)
+    if (categoryFilter === 'UNASSIGNED') {
+      filteredReports = filteredReports.filter((r: ReportType) => !r.category)
+    } else {
+      filteredReports = filteredReports.filter((r: ReportType) => r.category === categoryFilter)
+    }
   }
 
   const categories = [
-    { value: 'ELECTRICAL', label: 'Electrical' },
+    { value: 'CARPENTRY', label: 'Carpentry' },
+    { value: 'MASONRY', label: 'Masonry' },
     { value: 'PLUMBING', label: 'Plumbing' },
-    { value: 'STRUCTURAL', label: 'Structural' },
-    { value: 'CLEANING', label: 'Cleaning' },
-    { value: 'LANDSCAPING', label: 'Landscaping' },
-    { value: 'HVAC', label: 'HVAC' },
-    { value: 'SAFETY', label: 'Safety' },
-    { value: 'OBSTRUCTION', label: 'Obstruction' },
-    { value: 'FURNITURE', label: 'Furniture' },
-    { value: 'EQUIPMENT', label: 'Equipment' },
-    { value: 'OTHER', label: 'Other' }
+    { value: 'ELECTRICAL', label: 'Electrical' },
+    { value: 'AUXILIARY', label: 'Auxiliary' },
+    { value: 'UNASSIGNED', label: 'Unassigned' },
   ]
 
   // Handler for viewing report details

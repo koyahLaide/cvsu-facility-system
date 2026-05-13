@@ -1,4 +1,4 @@
-import { Priority, Category } from '@prisma/client'
+import { Priority } from '@prisma/client'
 
 // Full status union — includes statuses added to schema that may not yet be in the
 // generated Prisma client until `prisma generate` is re-run after `prisma db push`.
@@ -17,7 +17,7 @@ export interface ReportType {
   ticketNumber: string
   title: string
   description: string
-  category: Category
+  category: string | null
   priority: Priority
   status: ReportStatus
   isAnonymous: boolean

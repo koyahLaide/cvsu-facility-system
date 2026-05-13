@@ -19,13 +19,12 @@ import {
 } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import type { Category, Priority } from '@prisma/client'
+import type { Priority } from '@prisma/client'
 import { Loader2, Send, CheckCircle } from 'lucide-react'
 
 const reportSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters'),
   description: z.string().min(10, 'Description must be at least 10 characters'),
-  category: z.enum(['ELECTRICAL', 'PLUMBING', 'STRUCTURAL', 'CLEANING', 'LANDSCAPING', 'HVAC', 'SAFETY', 'OBSTRUCTION', 'FURNITURE', 'EQUIPMENT', 'OTHER']),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
   departmentId: z.string().min(1, 'Please select a department'),
   building: z.string().optional(),
@@ -66,7 +65,6 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
   } = useForm<ReportFormData>({
     resolver: zodResolver(reportSchema),
     defaultValues: {
-      category: 'OTHER',
       priority: 'MEDIUM'
     }
   })
@@ -104,7 +102,7 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
         }
         
         // Build a detailed error message
-        const errorParts = []
+        const errorParts: string[] = []
         if (result.error) errorParts.push(result.error)
         if (result.details) errorParts.push(result.details)
         if (result.type) errorParts.push(`Type: ${result.type}`)
@@ -130,20 +128,6 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
       console.error('Failed to create report:', error)
     }
   })
-
-  const categories = [
-    { value: 'ELECTRICAL', label: 'Electrical', icon: '⚡' },
-    { value: 'PLUMBING', label: 'Plumbing', icon: '🚿' },
-    { value: 'STRUCTURAL', label: 'Structural', icon: '🏗️' },
-    { value: 'CLEANING', label: 'Cleaning', icon: '🧹' },
-    { value: 'LANDSCAPING', label: 'Landscaping', icon: '🌳' },
-    { value: 'HVAC', label: 'HVAC/Air Conditioning', icon: '❄️' },
-    { value: 'SAFETY', label: 'Safety Hazard', icon: '⚠️' },
-    { value: 'OBSTRUCTION', label: 'Obstruction', icon: '🚧' },
-    { value: 'FURNITURE', label: 'Furniture', icon: '🪑' },
-    { value: 'EQUIPMENT', label: 'Equipment', icon: '🔧' },
-    { value: 'OTHER', label: 'Other', icon: '📋' }
-  ]
 
   const priorities = [
     { value: 'LOW', label: 'Low', color: 'text-gray-500' },
@@ -279,42 +263,24 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
             )}
           </div>
 
-          {/* Category and Priority */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="category">Category *</Label>
-              <Select onValueChange={(value) => setValue('category', value as Category)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((cat) => (
-                    <SelectItem key={cat.value} value={cat.value}>
-                      {cat.icon} {cat.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="priority">Priority</Label>
-              <Select 
-                defaultValue="MEDIUM"
-                onValueChange={(value) => setValue('priority', value as Priority)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select priority" />
-                </SelectTrigger>
-                <SelectContent>
-                  {priorities.map((pri) => (
-                    <SelectItem key={pri.value} value={pri.value}>
-                      <span className={pri.color}>{pri.label}</span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          {/* Priority */}
+          <div className="space-y-2">
+            <Label htmlFor="priority">Priority</Label>
+            <Select
+              defaultValue="MEDIUM"
+              onValueChange={(value) => setValue('priority', value as Priority)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select priority" />
+              </SelectTrigger>
+              <SelectContent>
+                {priorities.map((pri) => (
+                  <SelectItem key={pri.value} value={pri.value}>
+                    <span className={pri.color}>{pri.label}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Location Details */}
