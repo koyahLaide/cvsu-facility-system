@@ -57,7 +57,7 @@ const QUICK_RESPONSES: Record<string, string> = {
 4. Choose whether to submit **anonymously** or with your identity
 5. Click **"Submit"** to send your report
 
-You'll receive a unique ticket number (e.g., CvSU-2024-01-0001) to track your report's progress.
+You'll receive a unique ticket number (e.g., CvSU-2026-01-0001) to track your report's progress.
 
 **Note:** You do not need to select a category — the GSO (General Services Office) will assign the appropriate category after receiving your report.`,
 
@@ -81,7 +81,7 @@ This feature ensures students and staff can report issues without fear of reperc
 3. View all your submitted reports and their current status
 
 **Using Ticket Number:**
-Each report has a unique ticket number (e.g., CvSU-2024-01-0001). Keep this number for reference.
+Each report has a unique ticket number (e.g., CvSU-2026-01-0001). Keep this number for reference.
 
 **Status Updates:**
 Your report goes through these stages:

@@ -73,7 +73,7 @@ export default function Home() {
         {/* Footer */}
         <footer className="border-t bg-card/50 backdrop-blur-sm py-4">
           <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-            <p>© 2024 Cavite State University - General Services Office</p>
+            <p>© 2026 Cavite State University - General Services Office</p>
             <p className="text-xs mt-1">Facility Services and Maintenance Request System</p>
           </div>
         </footer>
@@ -156,7 +156,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t bg-card py-4 mt-auto">
         <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-          <p>© 2024 Cavite State University - General Services Office</p>
+          <p>© 2026 Cavite State University - General Services Office</p>
         </div>
       </footer>
     </div>
