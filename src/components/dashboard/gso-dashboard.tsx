@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select'
 import { ReportCard } from '@/components/reports/report-card'
 import { ReportDetail } from '@/components/reports/report-detail'
+import { PersonnelManagement } from '@/components/personnel/personnel-management'
 import {
   FileText,
   Clock,
@@ -29,7 +30,8 @@ import {
   TrendingUp,
   History,
   Building2,
-  Eye
+  Eye,
+  UserCog
 } from 'lucide-react'
 import { Priority } from '@prisma/client'
 import { ReportType } from '@/types/report'
@@ -207,7 +209,7 @@ export function GSODashboard() {
 
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="queue">
               Queue
@@ -217,6 +219,10 @@ export function GSODashboard() {
             </TabsTrigger>
             <TabsTrigger value="active">Active</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
+            <TabsTrigger value="personnel">
+              <UserCog className="w-4 h-4 mr-1 sm:mr-0" />
+              <span className="hidden sm:inline">Personnel</span>
+            </TabsTrigger>
           </TabsList>
 
           {/* Overview Tab */}
@@ -565,6 +571,11 @@ export function GSODashboard() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Personnel Tab */}
+          <TabsContent value="personnel" className="space-y-4">
+            <PersonnelManagement />
           </TabsContent>
         </Tabs>
       </main>

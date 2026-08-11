@@ -48,6 +48,28 @@ enum Category {
   AUXILIARY
 }
 
+enum Specialization {
+  CARPENTRY
+  MASONRY
+  PLUMBING
+  ELECTRICAL
+  AUXILIARY
+  GENERAL
+}
+
+enum PersonnelStatus {
+  ACTIVE
+  ON_LEAVE
+  INACTIVE
+}
+
+enum TaskStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
 // Departments in CvSU
 model Department {
   id          String   @id @default(cuid())
@@ -88,6 +110,7 @@ model User {
   auditLogs    AuditLog[]
   statusChanges StatusHistory[]
   feedbacks    Feedback[]
+  personnelAssignments PersonnelAssignment[] @relation("PersonnelAssigner")
 }
 
 // Main Report/Ticket model
@@ -145,9 +168,13 @@ model Report {
   
   // Notifications
   notifications   Notification[]
-  
+
   // Feedback
   feedback        Feedback?
+
+  // Personnel assignment
+  taskSchedules   TaskSchedule[]
+  personnelAssignments PersonnelAssignment[]
 }
 
 // Images attached to reports
@@ -252,4 +279,69 @@ model Feedback {
   
   userId          String
   user            User     @relation(fields: [userId], references: [id])
+}
+
+// Maintenance personnel who physically perform repairs
+model Personnel {
+  id              String           @id @default(cuid())
+  employeeId      String           @unique
+  firstName       String
+  lastName        String
+  fullName        String
+  specialization  Specialization   @default(GENERAL)
+  status          PersonnelStatus  @default(ACTIVE)
+  phone           String?
+  email           String?
+  position        String?
+  hireDate        DateTime         @default(now())
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  taskSchedules   TaskSchedule[]
+  assignments     PersonnelAssignment[]
+
+  @@index([status])
+  @@index([specialization])
+}
+
+// Scheduled time blocks during which personnel are unavailable
+model TaskSchedule {
+  id              String      @id @default(cuid())
+  personnelId     String
+  personnel       Personnel   @relation(fields: [personnelId], references: [id], onDelete: Cascade)
+  reportId        String
+  report          Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  startTime       DateTime
+  endTime         DateTime
+  actualEndTime   DateTime?
+  status          TaskStatus  @default(SCHEDULED)
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([personnelId, startTime, endTime])
+  @@index([reportId])
+  @@index([status])
+}
+
+// Assignment of a personnel member to a report
+model PersonnelAssignment {
+  id              String      @id @default(cuid())
+  personnelId     String
+  personnel       Personnel   @relation(fields: [personnelId], references: [id], onDelete: Cascade)
+  reportId        String
+  report          Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  assignedById    String
+  assignedBy      User        @relation("PersonnelAssigner", fields: [assignedById], references: [id])
+  assignedAt      DateTime    @default(now())
+  completedAt     DateTime?
+  status          TaskStatus  @default(SCHEDULED)
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@unique([reportId])
+  @@index([personnelId])
+  @@index([reportId])
+  @@index([status])
 }

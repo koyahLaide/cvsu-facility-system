@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog'
 import { ReportCard } from '@/components/reports/report-card'
 import { ReportDetail } from '@/components/reports/report-detail'
+import { PersonnelManagement } from '@/components/personnel/personnel-management'
 import {
   Building2,
   FileText,
@@ -36,7 +37,8 @@ import {
   Loader2,
   Search,
   Plus,
-  Users
+  Users,
+  UserCog
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { ReportType } from '@/types/report'
@@ -250,13 +252,17 @@ export function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="reports">Reports</TabsTrigger>
             <TabsTrigger value="departments">Departments</TabsTrigger>
             <TabsTrigger value="users">
               <Users className="w-4 h-4 mr-1" />
               Users
+            </TabsTrigger>
+            <TabsTrigger value="personnel">
+              <UserCog className="w-4 h-4 mr-1 sm:mr-0" />
+              <span className="hidden sm:inline">Personnel</span>
             </TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
@@ -642,6 +648,11 @@ export function AdminDashboard() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Personnel Tab */}
+          <TabsContent value="personnel" className="space-y-4">
+            <PersonnelManagement />
           </TabsContent>
 
           {/* Settings Tab */}

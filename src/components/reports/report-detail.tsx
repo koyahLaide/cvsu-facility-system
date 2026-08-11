@@ -40,6 +40,7 @@ import { Priority } from '@prisma/client'
 import { format } from 'date-fns'
 import { ReportType } from '@/types/report'
 import { FeedbackForm } from '@/components/reports/feedback-form'
+import { PersonnelAssignment } from '@/components/personnel/personnel-assignment'
 
 interface ReportDetailProps {
   report: ReportType | null
@@ -370,6 +371,14 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
               </div>
             )}
 
+            <Separator />
+            <PersonnelAssignment
+              reportId={report.id}
+              reportTicketNumber={report.ticketNumber}
+              reportTitle={report.title}
+              reportCategory={report.category}
+              reportStatus={report.status}
+            />
             <Separator />
 
             {/* Status History */}
