@@ -93,7 +93,6 @@ export function Chatbot() {
   // Quick action buttons - these will send the message directly
   const quickActions = [
     "How do I submit a report?",
-    "Can I report anonymously?",
     "How do I track my report?",
     "What categories are available?"
   ]

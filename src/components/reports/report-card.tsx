@@ -116,7 +116,7 @@ export function ReportCard({ report, onViewDetails, onClick }: ReportCardProps) 
 
           <div className="flex items-center gap-1">
             <User className="w-4 h-4" />
-            <span>{report.isAnonymous ? 'Anonymous' : report.reporter?.name || 'Unknown'}</span>
+            <span>{report.reporter?.name || 'Unknown'}</span>
           </div>
         </div>
 

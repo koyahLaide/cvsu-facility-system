@@ -17,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { Priority } from '@prisma/client'
 import { Loader2, Send, CheckCircle, FileText, Camera, X } from 'lucide-react'
@@ -30,9 +29,7 @@ const reportSchema = z.object({
   building: z.string().optional(),
   room: z.string().optional(),
   floor: z.string().optional(),
-  specificLocation: z.string().optional(),
-  isAnonymous: z.boolean().optional(),
-  reporterContact: z.string().optional()
+  specificLocation: z.string().optional()
 })
 
 type ReportFormData = z.infer<typeof reportSchema>
@@ -54,7 +51,6 @@ async function uploadFile(file: File, type: 'document' | 'image'): Promise<strin
 export function ReportForm({ onSuccess }: ReportFormProps) {
   const [success, setSuccess] = useState(false)
   const [ticketNumber, setTicketNumber] = useState<string | null>(null)
-  const [isAnonymous, setIsAnonymous] = useState(false)
 
   // Document state
   const [docFile, setDocFile] = useState<File | null>(null)
@@ -267,40 +263,6 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
                   : 'Failed to submit report. Please try again.'}
               </AlertDescription>
             </Alert>
-          )}
-
-          {/* Anonymous Option */}
-          <div className="flex items-start space-x-3 p-4 bg-muted/50 rounded-lg">
-            <Checkbox
-              id="isAnonymous"
-              checked={isAnonymous}
-              onCheckedChange={(checked) => {
-                setIsAnonymous(checked as boolean)
-                setValue('isAnonymous', checked as boolean)
-              }}
-            />
-            <div className="space-y-1">
-              <Label htmlFor="isAnonymous" className="cursor-pointer">
-                Submit Anonymously
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                Your identity will not be revealed to anyone. Your privacy is protected.
-              </p>
-            </div>
-          </div>
-
-          {isAnonymous && (
-            <div className="space-y-2">
-              <Label htmlFor="reporterContact">Contact (Optional)</Label>
-              <Input
-                id="reporterContact"
-                placeholder="Email or phone for updates (optional)"
-                {...register('reporterContact')}
-              />
-              <p className="text-xs text-muted-foreground">
-                Provide contact info if you want to receive updates about your report.
-              </p>
-            </div>
           )}
 
           {/* Department */}

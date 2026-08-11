@@ -19,7 +19,6 @@ Your role is to:
 
 Key information about the system:
 - Students and faculty can submit maintenance/facility reports
-- Reports can be submitted anonymously for privacy
 - Each report gets a unique ticket number (format: CvSU-YYYY-MM-XXXX)
 - When submitting, students do NOT choose a category — the GSO (General Services Office) assigns the category after receiving the report
 - Reports are first reviewed by department faculty, who can forward them to GSO
@@ -54,24 +53,11 @@ const QUICK_RESPONSES: Record<string, string> = {
    • Choose the **department** and **location** where the issue is
    • Provide a detailed **description** of the issue
    • Set the **priority level** (Low, Medium, High, Urgent)
-4. Choose whether to submit **anonymously** or with your identity
-5. Click **"Submit"** to send your report
+4. Click **"Submit"** to send your report
 
 You'll receive a unique ticket number (e.g., CvSU-2026-01-0001) to track your report's progress.
 
 **Note:** You do not need to select a category — the GSO (General Services Office) will assign the appropriate category after receiving your report.`,
-
-  "can i report anonymously?": `Yes! You can submit reports anonymously for privacy.
-
-When filling out the report form, you'll see an **"Submit Anonymously"** option. Check this box to hide your identity from the review process.
-
-**Important notes:**
-• Your report will still be processed the same way
-• GSO staff will still address the issue
-• You won't be identified in any communications
-• You can still track your report using the ticket number
-
-This feature ensures students and staff can report issues without fear of repercussions.`,
 
   "how do i track my report?": `You can track your report's progress in several ways:
 
