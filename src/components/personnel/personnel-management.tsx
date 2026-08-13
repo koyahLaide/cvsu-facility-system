@@ -153,6 +153,7 @@ export function PersonnelManagement() {
   })
 
   const personnel = data?.personnel || []
+  const isAdmin = session?.user?.role === 'ADMIN'
 
   const createMutation = useMutation({
     mutationFn: async (payload: typeof formData) => {
@@ -270,10 +271,12 @@ export function PersonnelManagement() {
           </h2>
           <p className="text-sm text-muted-foreground">Manage maintenance workers and their assignments</p>
         </div>
-        <Button onClick={() => setIsAddOpen(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          Add Personnel
-        </Button>
+        {isAdmin && (
+          <Button onClick={() => setIsAddOpen(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            Add Personnel
+          </Button>
+        )}
       </div>
 
       {/* Stats */}
@@ -366,10 +369,12 @@ export function PersonnelManagement() {
             <div className="text-center py-12">
               <UserCog className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
               <p className="text-muted-foreground mb-4">No personnel found</p>
-              <Button onClick={() => setIsAddOpen(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Add Your First Personnel
-              </Button>
+              {isAdmin && (
+                <Button onClick={() => setIsAddOpen(true)}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Your First Personnel
+                </Button>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -382,7 +387,7 @@ export function PersonnelManagement() {
                     <TableHead>Status</TableHead>
                     <TableHead>Availability</TableHead>
                     <TableHead>Current/Upcoming Task</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    {isAdmin && <TableHead className="text-right">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -430,28 +435,30 @@ export function PersonnelManagement() {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="w-4 h-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => openEdit(p)}>
-                              <Pencil className="w-4 h-4 mr-2" />
-                              Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive"
-                              onClick={() => setDeletingPersonnel(p)}
-                            >
-                              <Trash2 className="w-4 h-4 mr-2" />
-                              Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
+                      {isAdmin && (
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreHorizontal className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => openEdit(p)}>
+                                <Pencil className="w-4 h-4 mr-2" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => setDeletingPersonnel(p)}
+                              >
+                                <Trash2 className="w-4 h-4 mr-2" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
