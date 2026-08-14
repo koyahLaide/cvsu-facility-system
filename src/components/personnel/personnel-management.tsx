@@ -154,6 +154,8 @@ export function PersonnelManagement() {
 
   const personnel = data?.personnel || []
   const isAdmin = session?.user?.role === 'ADMIN'
+  const isGSO = session?.user?.role === 'GSO_STAFF'
+  const canChangeStatus = isAdmin || isGSO
 
   const createMutation = useMutation({
     mutationFn: async (payload: typeof formData) => {
@@ -195,6 +197,27 @@ export function PersonnelManagement() {
       setEditingPersonnel(null)
       setFormData(emptyForm)
       toast({ title: 'Success', description: 'Personnel updated successfully' })
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+    }
+  })
+
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: PersonnelStatus }) => {
+      const response = await fetch(`/api/personnel/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status })
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Failed to update status')
+      return result
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['personnel'] })
+      toast({ title: 'Success', description: 'Status updated successfully' })
     },
     onError: (error: Error) => {
       toast({ title: 'Error', description: error.message, variant: 'destructive' })
@@ -402,7 +425,37 @@ export function PersonnelManagement() {
                         <Badge variant="outline">{specializationLabels[p.specialization]}</Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge className={statusBadgeClass[p.status]}>{statusLabels[p.status]}</Badge>
+                        {canChangeStatus ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                disabled={statusMutation.isPending && statusMutation.variables?.id === p.id}
+                                className="disabled:opacity-50"
+                              >
+                                <Badge className={`${statusBadgeClass[p.status]} cursor-pointer hover:opacity-80`}>
+                                  {statusMutation.isPending && statusMutation.variables?.id === p.id ? (
+                                    <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                  ) : null}
+                                  {statusLabels[p.status]}
+                                </Badge>
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                              {(Object.keys(statusLabels) as PersonnelStatus[]).map((s) => (
+                                <DropdownMenuItem
+                                  key={s}
+                                  disabled={s === p.status}
+                                  onClick={() => statusMutation.mutate({ id: p.id, status: s })}
+                                >
+                                  {statusLabels[s]}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : (
+                          <Badge className={statusBadgeClass[p.status]}>{statusLabels[p.status]}</Badge>
+                        )}
                       </TableCell>
                       <TableCell>
                         {p.status !== 'ACTIVE' ? (

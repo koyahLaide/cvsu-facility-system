@@ -75,13 +75,18 @@ export async function PATCH(
 ) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session?.user || session.user.role !== 'ADMIN') {
+    const role = session?.user?.role
+    if (!session?.user || (role !== 'ADMIN' && role !== 'GSO_STAFF')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { id } = await params
     const body = await request.json()
     const data = updatePersonnelSchema.parse(body)
+
+    if (role === 'GSO_STAFF' && Object.keys(data).some((key) => key !== 'status')) {
+      return NextResponse.json({ error: 'GSO staff can only update personnel status' }, { status: 403 })
+    }
 
     const current = await prisma.personnel.findUnique({ where: { id } })
     if (!current) {

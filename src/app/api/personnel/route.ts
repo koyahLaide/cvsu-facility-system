@@ -59,9 +59,10 @@ export async function GET(request: NextRequest) {
           prisma.taskSchedule.findFirst({
             where: {
               personnelId: p.id,
-              startTime: { lte: now },
-              endTime: { gte: now },
-              status: { in: ['SCHEDULED', 'IN_PROGRESS'] }
+              OR: [
+                { status: 'IN_PROGRESS' },
+                { status: 'SCHEDULED', startTime: { lte: now }, endTime: { gte: now } }
+              ]
             },
             include: { report: { select: { id: true, ticketNumber: true, title: true } } }
           }),
