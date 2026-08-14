@@ -5,7 +5,11 @@ import { z } from 'zod'
 
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Invalid email address'),
+  email: z.string()
+    .email('Invalid email address')
+    .refine((val) => val.toLowerCase().endsWith('@cvsu.edu.ph'), {
+      message: 'Only @cvsu.edu.ph email addresses are accepted'
+    }),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   role: z.enum(['STUDENT', 'SCHOOL_EMPLOYEE', 'PROFESSOR', 'GSO']),
   studentId: z.string().optional(),

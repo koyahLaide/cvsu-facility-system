@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { LogOut } from 'lucide-react'
+import { LogOut, Wrench, ClipboardList, BellRing } from 'lucide-react'
 
 export default function Home() {
   const { data: session, status } = useSession()
@@ -44,39 +44,83 @@ export default function Home() {
   // Not authenticated - show login/register
   if (status === 'unauthenticated' || !session) {
     return (
-      <div className="min-h-screen flex flex-col bg-gradient-to-b from-background to-muted">
-        {/* Header */}
-        <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-10">
-          <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-            <div className="flex items-center gap-2">
-              <div className="w-10 h-10 bg-green-600 rounded-full flex items-center justify-center">
-                <span className="text-xl text-white font-bold">C</span>
+      <div className="min-h-screen flex">
+        {/* Brand panel */}
+        <div className="hidden lg:flex lg:w-1/2 relative flex-col justify-between p-12 bg-gradient-to-br from-green-600 to-green-800 text-white overflow-hidden">
+          <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-white/10" />
+          <div className="absolute -bottom-32 -left-16 w-80 h-80 rounded-full bg-white/5" />
+
+          <div className="relative flex items-center gap-3">
+            <div className="w-10 h-10 bg-white/15 rounded-full flex items-center justify-center backdrop-blur-sm">
+              <span className="text-xl font-bold">C</span>
+            </div>
+            <div>
+              <p className="font-bold leading-tight">CvSU Facility Services</p>
+              <p className="text-xs text-white/70">Maintenance Request System</p>
+            </div>
+          </div>
+
+          <div className="relative space-y-6">
+            <h2 className="text-3xl font-bold leading-tight">
+              Report and track facility issues, all in one place.
+            </h2>
+            <ul className="space-y-4">
+              <li className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
+                  <Wrench className="h-4 w-4" />
+                </div>
+                <span className="text-sm text-white/90">Submit maintenance requests in seconds</span>
+              </li>
+              <li className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
+                  <ClipboardList className="h-4 w-4" />
+                </div>
+                <span className="text-sm text-white/90">Track request status from start to finish</span>
+              </li>
+              <li className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
+                  <BellRing className="h-4 w-4" />
+                </div>
+                <span className="text-sm text-white/90">Get notified the moment things change</span>
+              </li>
+            </ul>
+          </div>
+
+          <p className="relative text-xs text-white/60">
+            © 2026 Cavite State University - General Services Office
+          </p>
+        </div>
+
+        {/* Form panel */}
+        <div className="flex-1 flex flex-col bg-[#f4f7f5] dark:bg-[#050505] relative overflow-hidden">
+          <div className="absolute -top-32 -right-24 w-96 h-96 rounded-full bg-green-600/30 dark:bg-green-500/20 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-40 -left-24 w-80 h-80 rounded-full bg-green-600/20 dark:bg-green-500/10 blur-3xl pointer-events-none" />
+
+          <div className="relative flex justify-between items-center p-4 lg:justify-end">
+            <div className="flex items-center gap-2 lg:hidden">
+              <div className="w-9 h-9 bg-green-600 rounded-full flex items-center justify-center">
+                <span className="text-lg text-white font-bold">C</span>
               </div>
               <div>
-                <h1 className="font-bold text-lg">CvSU Facility Services</h1>
+                <p className="font-semibold text-sm leading-tight">CvSU Facility Services</p>
                 <p className="text-xs text-muted-foreground">Maintenance Request System</p>
               </div>
             </div>
             <ThemeToggle />
           </div>
-        </header>
 
-        {/* Main Content */}
-        <main className="flex-1 flex items-center justify-center p-4">
-          {showRegister ? (
-            <RegisterForm onToggleForm={() => setShowRegister(false)} />
-          ) : (
-            <LoginForm onToggleForm={() => setShowRegister(true)} />
-          )}
-        </main>
-
-        {/* Footer */}
-        <footer className="border-t bg-card/50 backdrop-blur-sm py-4">
-          <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-            <p>© 2026 Cavite State University - General Services Office</p>
-            <p className="text-xs mt-1">Facility Services and Maintenance Request System</p>
+          <div className="relative flex-1 flex items-center justify-center p-4">
+            {showRegister ? (
+              <RegisterForm onToggleForm={() => setShowRegister(false)} />
+            ) : (
+              <LoginForm onToggleForm={() => setShowRegister(true)} />
+            )}
           </div>
-        </footer>
+
+          <footer className="relative p-4 text-center text-xs text-muted-foreground lg:hidden">
+            © 2026 Cavite State University - General Services Office
+          </footer>
+        </div>
       </div>
     )
   }

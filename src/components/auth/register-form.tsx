@@ -17,11 +17,15 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { Loader2, AlertCircle } from 'lucide-react'
+import { Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react'
 
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Invalid email address'),
+  email: z.string()
+    .email('Invalid email address')
+    .refine((val) => val.toLowerCase().endsWith('@cvsu.edu.ph'), {
+      message: 'Only @cvsu.edu.ph email addresses are accepted'
+    }),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   confirmPassword: z.string(),
   studentId: z.string().optional(),
@@ -44,6 +48,8 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
   const [success, setSuccess] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [selectedRole, setSelectedRole] = useState<'STUDENT' | 'FACULTY'>('STUDENT')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   // Fetch departments from API
   const { data: departments = [], isLoading: isLoadingDepartments, error: departmentsError } = useQuery({
@@ -118,13 +124,8 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
 
   return (
     <Card className="w-full max-w-md mx-auto">
-      <CardHeader className="text-center">
-        <div className="flex justify-center mb-4">
-          <div className="w-16 h-16 bg-green-600 rounded-full flex items-center justify-center">
-            <span className="text-3xl text-white font-bold">C</span>
-          </div>
-        </div>
-        <CardTitle className="text-2xl font-bold">Create Account</CardTitle>
+      <CardHeader>
+        <CardTitle className="text-2xl font-bold">Create account</CardTitle>
         <CardDescription>
           Register to submit facility maintenance requests
         </CardDescription>
@@ -175,6 +176,7 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
               id="email"
               type="email"
               placeholder="your.email@cvsu.edu.ph"
+              aria-invalid={!!errors.email}
               {...register('email')}
               disabled={isLoading}
             />
@@ -239,13 +241,25 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
 
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              placeholder="••••••••"
-              {...register('password')}
-              disabled={isLoading}
-            />
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                className="pr-10"
+                {...register('password')}
+                disabled={isLoading}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                disabled={isLoading}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {errors.password && (
               <p className="text-sm text-destructive">{errors.password.message}</p>
             )}
@@ -253,13 +267,25 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
 
           <div className="space-y-2">
             <Label htmlFor="confirmPassword">Confirm Password</Label>
-            <Input
-              id="confirmPassword"
-              type="password"
-              placeholder="••••••••"
-              {...register('confirmPassword')}
-              disabled={isLoading}
-            />
+            <div className="relative">
+              <Input
+                id="confirmPassword"
+                type={showConfirmPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                className="pr-10"
+                {...register('confirmPassword')}
+                disabled={isLoading}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                disabled={isLoading}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+              >
+                {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {errors.confirmPassword && (
               <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
             )}
