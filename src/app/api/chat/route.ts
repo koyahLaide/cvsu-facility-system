@@ -82,7 +82,7 @@ You'll receive notifications when the status changes!`,
 
   "what categories are available?": `The GSO (General Services Office) uses the following categories for facility reports:
 
-**🪵 Carpentry**
+**🔨 Carpentry**
 - Woodwork, doors, windows, furniture repair, damaged wooden fixtures
 
 **🧱 Masonry**

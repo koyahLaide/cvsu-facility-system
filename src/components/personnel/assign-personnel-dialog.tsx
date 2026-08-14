@@ -50,7 +50,7 @@ const specializationLabels: Record<Specialization, string> = {
 }
 
 const categoryIcons: Record<string, string> = {
-  CARPENTRY: '🪵',
+  CARPENTRY: '🔨',
   MASONRY: '🧱',
   PLUMBING: '🚿',
   ELECTRICAL: '⚡',

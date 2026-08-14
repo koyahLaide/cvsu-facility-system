@@ -50,7 +50,7 @@ const priorityColors: Record<Priority, string> = {
 }
 
 const categoryIcons: Record<string, string> = {
-  CARPENTRY: '🪵',
+  CARPENTRY: '🔨',
   MASONRY: '🧱',
   PLUMBING: '🚿',
   ELECTRICAL: '⚡',

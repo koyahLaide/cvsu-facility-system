@@ -71,7 +71,7 @@ const statusLabels: Record<string, string> = {
 }
 
 const categoryIcons: Record<string, string> = {
-  CARPENTRY: '🪵',
+  CARPENTRY: '🔨',
   MASONRY: '🧱',
   PLUMBING: '🚿',
   ELECTRICAL: '⚡',
