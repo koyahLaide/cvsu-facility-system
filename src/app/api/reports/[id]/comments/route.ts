@@ -10,12 +10,30 @@ export async function GET(
   try {
     const { id } = await params
     const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const report = await prisma.report.findUnique({ where: { id } })
+    if (!report) {
+      return NextResponse.json({ error: 'Report not found' }, { status: 404 })
+    }
+
+    const canView =
+      session.user.role === 'GSO_STAFF' ||
+      session.user.role === 'ADMIN' ||
+      (session.user.role === 'STUDENT' && report.reporterId === session.user.id) ||
+      (session.user.role === 'FACULTY' && report.departmentId === session.user.departmentId)
+
+    if (!canView) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
 
     const comments = await prisma.comment.findMany({
       where: {
         reportId: id,
         // Hide internal comments from students
-        ...(session?.user?.role === 'STUDENT' ? { isInternal: false } : {})
+        ...(session.user.role === 'STUDENT' ? { isInternal: false } : {})
       },
       include: {
         author: {

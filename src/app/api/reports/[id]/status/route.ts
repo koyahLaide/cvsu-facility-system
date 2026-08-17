@@ -57,6 +57,10 @@ export async function PUT(
     }
 
     if (assignedToId) {
+      const assignee = await prisma.user.findUnique({ where: { id: assignedToId } })
+      if (!assignee || (assignee.role !== 'GSO_STAFF' && assignee.role !== 'ADMIN')) {
+        return NextResponse.json({ error: 'assignedToId must be a valid GSO staff or admin user' }, { status: 400 })
+      }
       updateData.assignedToId = assignedToId
     }
 

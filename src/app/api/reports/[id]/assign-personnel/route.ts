@@ -186,6 +186,13 @@ export async function GET(
 
     const { id: reportId } = await params
 
+    if (!isGSOOrAdmin(session.user.role)) {
+      const report = await prisma.report.findUnique({ where: { id: reportId } })
+      if (!report || report.reporterId !== session.user.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
+    }
+
     const assignment = await prisma.personnelAssignment.findFirst({
       where: { reportId, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } },
       orderBy: { assignedAt: 'desc' },

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import ZAI from 'z-ai-web-dev-sdk'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
 
 const chatSchema = z.object({
   message: z.string(),
@@ -102,6 +104,11 @@ You'll receive notifications when the status changes!`,
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const body = await request.json()
     const { message } = chatSchema.parse(body)
 

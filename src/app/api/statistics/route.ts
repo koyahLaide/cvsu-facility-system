@@ -99,6 +99,14 @@ export async function GET() {
       })
     }
 
+    // Students and faculty only see their own scoped counts, not org-wide stats
+    if (session.user.role === 'STUDENT') {
+      return NextResponse.json({ userReports })
+    }
+    if (session.user.role === 'FACULTY') {
+      return NextResponse.json({ departmentReports })
+    }
+
     return NextResponse.json({
       totalReports,
       reportsByStatus: Object.fromEntries(

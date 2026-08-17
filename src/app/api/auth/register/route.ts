@@ -11,7 +11,7 @@ const registerSchema = z.object({
       message: 'Only @cvsu.edu.ph email addresses are accepted'
     }),
   password: z.string().min(6, 'Password must be at least 6 characters'),
-  role: z.enum(['STUDENT', 'SCHOOL_EMPLOYEE', 'PROFESSOR', 'GSO']),
+  role: z.enum(['STUDENT', 'FACULTY']),
   studentId: z.string().optional(),
   employeeId: z.string().optional(),
   phone: z.string().optional(),
@@ -45,9 +45,9 @@ export async function POST(request: NextRequest) {
       )
     }
     
-    if ((validatedData.role === 'SCHOOL_EMPLOYEE' || validatedData.role === 'PROFESSOR') && !validatedData.employeeId) {
+    if (validatedData.role === 'FACULTY' && !validatedData.employeeId) {
       return NextResponse.json(
-        { error: 'Employee ID is required for school employees and professors' },
+        { error: 'Employee ID is required for faculty' },
         { status: 400 }
       )
     }
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: error.errors[0].message },
+        { error: error.issues[0].message },
         { status: 400 }
       )
     }
