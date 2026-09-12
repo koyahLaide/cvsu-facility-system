@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Logo } from '@/components/layout/logo'
 import { LogOut, Wrench, ClipboardList, BellRing } from 'lucide-react'
 
 export default function Home() {
@@ -32,9 +33,7 @@ export default function Home() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="animate-pulse text-center">
-          <div className="w-16 h-16 bg-primary rounded-full mx-auto mb-4 flex items-center justify-center">
-            <span className="text-3xl text-primary-foreground font-bold">C</span>
-          </div>
+          <Logo size={64} className="mx-auto mb-4" />
           <p className="text-muted-foreground">Loading...</p>
         </div>
       </div>
@@ -51,9 +50,7 @@ export default function Home() {
           <div className="absolute -bottom-32 -left-16 w-80 h-80 rounded-full bg-white/5" />
 
           <div className="relative flex items-center gap-3">
-            <div className="w-10 h-10 bg-white/15 rounded-full flex items-center justify-center backdrop-blur-sm">
-              <span className="text-xl font-bold">C</span>
-            </div>
+            <Logo size={40} />
             <div>
               <p className="font-bold leading-tight">CvSU Facility Services</p>
               <p className="text-xs text-white/70">Maintenance Request System</p>
@@ -98,9 +95,7 @@ export default function Home() {
 
           <div className="relative flex justify-between items-center p-4 lg:justify-end">
             <div className="flex items-center gap-2 lg:hidden">
-              <div className="w-9 h-9 bg-green-600 rounded-full flex items-center justify-center">
-                <span className="text-lg text-white font-bold">C</span>
-              </div>
+              <Logo size={36} />
               <div>
                 <p className="font-semibold text-sm leading-tight">CvSU Facility Services</p>
                 <p className="text-xs text-muted-foreground">Maintenance Request System</p>
@@ -147,9 +142,7 @@ export default function Home() {
       <header className="bg-card border-b sticky top-0 z-20">
         <div className="container mx-auto px-4 py-2 flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center">
-              <span className="text-lg text-white font-bold">C</span>
-            </div>
+            <Logo size={32} />
             <div className="hidden sm:block">
               <p className="font-semibold text-sm">CvSU Facility Services</p>
             </div>

@@ -20,7 +20,9 @@ export const metadata: Metadata = {
   keywords: ["CvSU", "Cavite State University", "Facility Services", "Maintenance", "GSO", "Repair Request"],
   authors: [{ name: "CvSU General Services Office" }],
   icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏛️</text></svg>",
+    // Shares public/logo.svg with src/components/layout/logo.tsx so the
+    // favicon and in-app mark update together when the real seal lands.
+    icon: "/logo.svg",
   },
   openGraph: {
     title: "CvSU Facility Services",
