@@ -1,10 +1,10 @@
 # CvSU Facility Services & Maintenance System — Reference
 
-_Last updated: 17 Aug 2026 · rev `1b03eb5`_
+_Last updated: 12 Sep 2026 (uncommitted working tree)_
 
-One document covering how the system works end to end: roles and the report lifecycle, every feature area, the data model, the external services it talks to, the authorization audit that shipped on 2026-08-17, and the idle auto-logout added the same day.
+One document covering how the system works end to end: roles and the report lifecycle, every feature area, the data model, the external services it talks to, the authorization audit that shipped on 2026-08-17, the idle auto-logout added the same day, and the critic-feedback roadmap in progress since 2026-09-11.
 
-**At a glance:** 4 user roles · 13 data models · 19 API routes · 7 routes hardened in the security pass · 15-minute idle auto-logout · 0 open critical findings.
+**At a glance:** 4 user roles · 13 data models · 21 API routes · 7 routes hardened in the security pass · 10-minute idle auto-logout · 0 open critical findings · audit trail live · Analytics charts + PDF export live.
 
 ---
 
@@ -25,7 +25,7 @@ Four roles, each with its own dashboard. Reports move through a fixed sequence o
 | **STUDENT** | Files reports (title, description, priority, department/location, optional photo/doc); tracks own tickets; rates & leaves feedback once resolved. | Pick a category; see other students' reports; see org-wide stats. |
 | **FACULTY** | Reviews reports filed in their own department; forwards validated ones to GSO. | Touch reports outside their department; assign personnel or categories. |
 | **GSO_STAFF** | Assigns the category, acknowledges, assigns a maintenance worker with a time slot, progresses status through to resolved. | Create departments or manage user accounts (admin-only). |
-| **ADMIN** | Everything GSO can do, plus manages user accounts, departments, and the personnel roster. | — |
+| **ADMIN** | Everything GSO can do, plus manages **all** user accounts (students, faculty, GSO, admin — view/filter/deactivate/reactivate; direct account creation is GSO/Admin-only, students/faculty self-register), departments, the personnel roster, and the audit log. | — |
 
 **Report status flow:**
 
@@ -38,12 +38,14 @@ SUBMITTED → UNDER_REVIEW → FORWARDED_TO_GSO → ACKNOWLEDGED → IN_PROGRESS
 
 ## 3. Feature Areas
 
-- **Reports** — full CRUD, public + staff-only internal comments, complete status-change history, image/document upload, star-rating feedback once resolved.
+- **Reports** — full CRUD, public + staff-only internal comments, complete status-change history, image + **required** supporting document upload (enforced both client- and server-side), star-rating feedback once resolved.
 - **Personnel management** — Admin maintains a worker roster by specialization. GSO assigns a worker to a report with a time window — server-side overlap checks block double-booking. Includes a weekly calendar view.
-- **Notifications** — in-app bell, fired on new reports, status changes, comments, and personnel assignment.
+- **Analytics Dashboard** — real `recharts` charts (daily/monthly/bi-monthly volume, status breakdown, by department, by category), GSO/Admin only, plus a **Download PDF Report** button (`src/lib/pdf-export.ts`, jsPDF + html2canvas-pro) that produces exact-figure tables followed by chart snapshots — the printable/bi-monthly report the critic asked for.
+- **Notifications** — in-app bell, fired on new reports, status changes (including when a report is auto-resolved via task completion, not just a manual status edit), comments, and personnel assignment.
 - **Chatbot** — canned answers for common questions, falls back to an AI assistant for anything else. Login required.
-- **Admin console** — create and manage user accounts, departments, and the personnel roster.
-- **Idle auto-logout** — after 14 minutes of no mouse/keyboard/touch activity, a "Still there?" dialog warns the user with a live countdown; at 15 minutes with no response they're signed out automatically. A `?idleDebug=1` dev-only shortcut shrinks this to 15s/8s for quick manual testing (hard-gated off in production).
+- **Admin console** — manage all user accounts (all 4 roles, with reactivation), departments, the personnel roster, and the audit log.
+- **Audit trail** — every admin/workflow mutation (user create/deactivate/reactivate, report status changes, personnel assignment/task lifecycle, personnel roster CRUD, department creation) writes to `AuditLog` via `src/lib/audit.ts`; viewable on the Admin dashboard's Audit Log tab (`GET /api/admin/audit-log`).
+- **Idle auto-logout** — after 10 minutes of no mouse/keyboard/touch activity, the user is signed out automatically with no confirmation prompt. A `?idleDebug=1` dev-only shortcut shrinks this to 15s for quick manual testing (hard-gated off in production).
 
 ---
 
@@ -63,7 +65,7 @@ SUBMITTED → UNDER_REVIEW → FORWARDED_TO_GSO → ACKNOWLEDGED → IN_PROGRESS
 | `PersonnelStatus` | ACTIVE · ON_LEAVE · INACTIVE |
 | `TaskStatus` | SCHEDULED · IN_PROGRESS · COMPLETED · CANCELLED |
 
-**Ticket numbers** are generated as `CvSU-YYYY-MM-XXXX` with a retry loop against unique-constraint failures — safe under concurrent submissions, not a naive count. Every status change writes to `StatusHistory` (who, when, notes); there's also a dedicated `AuditLog` model.
+**Ticket numbers** are generated as `CvSU-YYYY-MM-XXXX` with a retry loop against unique-constraint failures — safe under concurrent submissions, not a naive count. Every status change writes to `StatusHistory` (who, when, notes). `AuditLog` is now live (see Feature Areas) — as of 12 Sep 2026 every admin/workflow mutation writes an entry via `src/lib/audit.ts`.
 
 ---
 
@@ -102,8 +104,9 @@ There's no global middleware; every API route enforces its own auth. All 19 rout
 
 ## 7. Stack & Other Details
 
-- **UI stack** — shadcn/ui + Radix primitives, Tailwind, next-themes (dark mode), recharts (dashboard charts), date-fns, TanStack Query for all client data fetching.
-- **Installed but unused** — `@dnd-kit/*` and `@mdxeditor/editor` are dependencies but nothing in `src/` imports them — likely scaffold leftovers.
+- **UI stack** — shadcn/ui + Radix primitives, Tailwind, next-themes (dark mode), date-fns, TanStack Query for all client data fetching. Shared presentation logic lives in `src/lib/report-meta.ts` (status labels/colors, category icons — one source of truth instead of duplicated per-component maps) and `src/lib/permissions.ts` (role-check helpers like `isGSOOrAdmin`, used across the API routes instead of inline `role !== 'ADMIN'` checks).
+- **Branding** — the CvSU mark is a single swappable asset, `public/logo.svg` (currently a green placeholder monogram), rendered everywhere via `src/components/layout/logo.tsx` and shared with the favicon (`src/app/layout.tsx`) — replacing that one file updates the whole app once the official seal is available. The brand green is tokenized as `--primary`/`--ring`/`--sidebar-primary` (same oklch hue, `144.4`) in `src/app/globals.css`, defined for **both** light and dark mode — dark mode previously fell back to shadcn's unthemed grayscale defaults, silently dropping the brand color. `src/components/layout/header.tsx` and `sidebar.tsx` were deleted as dead code (never imported — the live app shell is built inline in `src/app/page.tsx`) that duplicated this styling with hardcoded, non-dark-mode-aware colors.
+- **Installed but unused** — `@dnd-kit/*` and `@mdxeditor/editor` are dependencies but nothing in `src/` imports them — likely scaffold leftovers. `recharts` and the shadcn `ChartContainer` wrapper are now wired up in `src/components/dashboard/analytics-charts.tsx` (see Feature Areas).
 - **next-intl** — installed (i18n-ready) but not obviously wired into any dashboard — worth confirming if multi-language was ever planned.
 
 ---
@@ -117,9 +120,25 @@ There's no global middleware; every API route enforces its own auth. All 19 rout
 - **Mid-Aug** — Bugfixes: Carpentry icon rendering, personnel availability check, GSO worker status updates.
 - **17 Aug** — Full authorization audit: all 19 API routes reviewed; every finding fixed, tested live, and pushed (`7661b5a`).
 - **17 Aug** — Idle auto-logout added: 15-minute inactivity timeout with a 60-second warning, verified live with a real headless-browser run (`1b03eb5`).
+- **11 Sep** — Foundational cleanup pass, in response to technical-critic demo feedback (see Open Items): fixed the Admin dashboard's test-account list (was showing a faculty email that didn't match the seed data), removed an orphaned migration script referencing role values that no longer exist, consolidated duplicated status/category-icon maps into `src/lib/report-meta.ts` (also fixed a stale `Category` list in the report filter that listed categories the schema doesn't have), added `src/lib/permissions.ts` and applied it across the personnel/reports/admin API routes, and expanded `prisma/seed.ts` to generate ~110 realistic demo reports (all 8 statuses, all 5 categories, ~6 months of history, personnel assignments, comments, and feedback) alongside the existing real data.
+- **11–12 Sep** — Analytics Dashboard charts shipped: real `recharts` visualizations plus a PDF export (`src/lib/pdf-export.ts`) covering exact-figure tables and a bi-monthly summary — the printable GSO report the critic asked for.
+- **12 Sep** — Complete User Management: Admin can now view/filter/deactivate/reactivate accounts across all 4 roles, not just GSO/Admin (`src/app/api/admin/users/route.ts`).
+- **12 Sep** — Audit trail shipped: `src/lib/audit.ts` + `GET /api/admin/audit-log`, wired into every admin/workflow mutation, with an Admin dashboard tab to view it.
+- **12 Sep** — Report-lifecycle clarity: `documentUrl` is now required server-side (was client-only), the report-auto-resolved-via-task-completion path now notifies the reporter like the manual-status-change path already did, and the faculty status-update UI is relabeled "Review & Forward to GSO" instead of a generic "Update Status" that read like a formal approval step.
+- **12 Sep** — UI/UX branding: introduced a single swappable logo asset (`public/logo.svg` + `src/components/layout/logo.tsx`), shared with the favicon; fixed dark mode silently dropping the CvSU green brand color (it was falling back to shadcn's default grayscale — now tokenized with the same hue in both themes); deleted `src/components/layout/header.tsx` and `sidebar.tsx` as dead code (unused, non-dark-mode-aware duplicates of the real app shell in `page.tsx`). Icon cleanup was already complete as of Phase 0 — no stray emoji or inconsistent icons found on recheck.
 
 ---
 
 ## 9. Open Items
 
+- **Technical critic feedback received (04 Sep 2026)** — a 20-point revision list from the demo review, worked as an 8-phase backlog:
+  - ✅ Phase 0 (11 Sep) — foundational cleanup, dedup, dummy data.
+  - ✅ Phase 1 (11–12 Sep) — Analytics Dashboard charts.
+  - ✅ Phase 2 (12 Sep) — complete User Management (all 4 roles).
+  - ✅ Phase 3 (12 Sep) — audit trail.
+  - ✅ Phase 4 (12 Sep) — report-lifecycle clarity (document requirement, dual-path RESOLVED notification, faculty label).
+  - ✅ Phase 5 (11–12 Sep) — printable/bi-monthly GSO reports (shipped alongside Phase 1 as the PDF export button).
+  - ✅ Phase 6 (12 Sep) — UI/UX branding: swappable logo slot, dark-mode brand color fix, icon cleanup reconfirmed, dead duplicate layout components removed.
+  - ⬜ Phase 7 — defense-prep docs: use case diagram lives outside the repo, needs review once shared. **This is the only remaining phase, and it's blocked on the user sharing that diagram** — nothing further to do here without it.
+  - All of the above is **uncommitted in the working tree** as of 12 Sep 2026 — verified with a clean `tsc --noEmit`, clean `eslint .` (no new findings), and a successful `next build`.
 - **No capstone rubric yet** as of the last check — classes started 10 Aug 2026, so it's worth confirming with your adviser now whether one has been issued. Without it there's no locked list of "required" vs. "polish" work.
