@@ -1,8 +1,8 @@
 # CvSU Facility Services & Maintenance System — Reference
 
-_Last updated: 12 Sep 2026 (uncommitted working tree)_
+_Last updated: 12 Sep 2026 · rev `6a01a54`_
 
-One document covering how the system works end to end: roles and the report lifecycle, every feature area, the data model, the external services it talks to, the authorization audit that shipped on 2026-08-17, the idle auto-logout added the same day, and the critic-feedback roadmap in progress since 2026-09-11.
+One document covering how the system works end to end: roles and the report lifecycle, every feature area, the data model, the external services it talks to, the authorization audit that shipped on 2026-08-17, the idle auto-logout added the same day, and the critic-feedback roadmap (all 8 phases) completed 2026-09-12.
 
 **At a glance:** 4 user roles · 13 data models · 21 API routes · 7 routes hardened in the security pass · 10-minute idle auto-logout · 0 open critical findings · audit trail live · Analytics charts + PDF export live.
 
@@ -126,6 +126,7 @@ There's no global middleware; every API route enforces its own auth. All 19 rout
 - **12 Sep** — Audit trail shipped: `src/lib/audit.ts` + `GET /api/admin/audit-log`, wired into every admin/workflow mutation, with an Admin dashboard tab to view it.
 - **12 Sep** — Report-lifecycle clarity: `documentUrl` is now required server-side (was client-only), the report-auto-resolved-via-task-completion path now notifies the reporter like the manual-status-change path already did, and the faculty status-update UI is relabeled "Review & Forward to GSO" instead of a generic "Update Status" that read like a formal approval step.
 - **12 Sep** — UI/UX branding: introduced a single swappable logo asset (`public/logo.svg` + `src/components/layout/logo.tsx`), shared with the favicon; fixed dark mode silently dropping the CvSU green brand color (it was falling back to shadcn's default grayscale — now tokenized with the same hue in both themes); deleted `src/components/layout/header.tsx` and `sidebar.tsx` as dead code (unused, non-dark-mode-aware duplicates of the real app shell in `page.tsx`). Icon cleanup was already complete as of Phase 0 — no stray emoji or inconsistent icons found on recheck.
+- **12 Sep** — Use case diagram (`docs/use-case-diagram.html`) drawn directly against the implemented code rather than left as a conceptual sketch — closes Phase 7, the last item on the critic's roadmap.
 
 ---
 
@@ -139,6 +140,6 @@ There's no global middleware; every API route enforces its own auth. All 19 rout
   - ✅ Phase 4 (12 Sep) — report-lifecycle clarity (document requirement, dual-path RESOLVED notification, faculty label).
   - ✅ Phase 5 (11–12 Sep) — printable/bi-monthly GSO reports (shipped alongside Phase 1 as the PDF export button).
   - ✅ Phase 6 (12 Sep) — UI/UX branding: swappable logo slot, dark-mode brand color fix, icon cleanup reconfirmed, dead duplicate layout components removed.
-  - ⬜ Phase 7 — defense-prep docs: use case diagram lives outside the repo, needs review once shared. **This is the only remaining phase, and it's blocked on the user sharing that diagram** — nothing further to do here without it.
+  - ✅ Phase 7 (12 Sep) — defense-prep docs: `docs/use-case-diagram.html` is a precise UML use case diagram (4 actors, 22 use cases) built directly against the implemented API routes and role checks, not a conceptual sketch — open it in any browser. Covers all 4 roles including the Phase 2/3 additions (full user management, audit log) that an earlier AI-generated draft of this diagram missed. All 8 phases of the critic's roadmap are now complete.
   - All of the above is **uncommitted in the working tree** as of 12 Sep 2026 — verified with a clean `tsc --noEmit`, clean `eslint .` (no new findings), and a successful `next build`.
 - **No capstone rubric yet** as of the last check — classes started 10 Aug 2026, so it's worth confirming with your adviser now whether one has been issued. Without it there's no locked list of "required" vs. "polish" work.

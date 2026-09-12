@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CvSU Use Case Diagram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --paper: #f7f9f6;
+    --paper-raised: #ffffff;
+    --ink: #171d19;
+    --ink-soft: #55645b;
+    --accent: #16a34a;
+    --accent-soft: #e3f3e8;
+    --line: #232b26;
+    --border: #d8ddd6;
+    --dash: #6b7a70;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #10130f;
+      --paper-raised: #171c16;
+      --ink: #eef2ec;
+      --ink-soft: #9fb0a4;
+      --accent: #4ade80;
+      --accent-soft: #1b3324;
+      --line: #d7ded7;
+      --border: #2a332b;
+      --dash: #82927f;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #10130f;
+    --paper-raised: #171c16;
+    --ink: #eef2ec;
+    --ink-soft: #9fb0a4;
+    --accent: #4ade80;
+    --accent-soft: #1b3324;
+    --line: #d7ded7;
+    --border: #2a332b;
+    --dash: #82927f;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    padding-inline: max(16px, calc((100% - 1180px) / 2));
+    padding-block: 40px 56px;
+  }
+
+  .wrap { max-width: 1180px; margin-inline: auto; }
+
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  h1 {
+    font-size: clamp(28px, 4vw, 38px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    margin: 6px 0 10px;
+    text-wrap: balance;
+  }
+
+  .dek {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+    max-width: 62ch;
+    margin: 0 0 30px;
+  }
+
+  .diagram-frame {
+    background: var(--paper-raised);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+
+  .diagram-scroll {
+    overflow-x: auto;
+  }
+
+  svg.ucd {
+    display: block;
+    width: 100%;
+    min-width: 980px;
+    height: auto;
+    color: var(--line);
+  }
+
+  .oval {
+    fill: var(--paper-raised);
+    stroke: var(--line);
+    stroke-width: 1.6;
+  }
+  .actor-mark {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .actor-head {
+    fill: var(--paper-raised);
+    stroke: var(--line);
+    stroke-width: 1.8;
+  }
+  .assoc {
+    stroke: var(--line);
+    stroke-width: 1.3;
+    fill: none;
+  }
+  .dep {
+    stroke: var(--dash);
+    stroke-width: 1.3;
+    stroke-dasharray: 6 5;
+    fill: none;
+  }
+  .gen-line {
+    stroke: var(--line);
+    stroke-width: 1.5;
+    fill: none;
+  }
+  .hollow-tri {
+    fill: var(--paper-raised);
+    stroke: var(--line);
+    stroke-width: 1.5;
+  }
+
+  .boundary {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+  }
+  .boundary-title {
+    font-family: "IBM Plex Sans", sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    fill: var(--accent);
+    text-anchor: middle;
+  }
+  .uc-label {
+    font-family: "IBM Plex Sans", sans-serif;
+    font-weight: 500;
+    font-size: 18px;
+    fill: var(--ink);
+    text-anchor: middle;
+  }
+  .actor-label {
+    font-family: "IBM Plex Sans", sans-serif;
+    font-weight: 600;
+    font-size: 19px;
+    fill: var(--ink);
+    text-anchor: middle;
+  }
+  .stereo {
+    font-family: "IBM Plex Mono", monospace;
+    font-weight: 500;
+    font-size: 15px;
+    fill: var(--ink-soft);
+    text-anchor: middle;
+  }
+  .gen-note {
+    font-family: "IBM Plex Mono", monospace;
+    font-weight: 500;
+    font-size: 14px;
+    fill: var(--ink-soft);
+  }
+
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px 28px;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+  }
+  .legend-item svg { flex: none; color: var(--line); }
+  .legend-item b { color: var(--ink); font-weight: 600; }
+
+  .footnote {
+    margin-top: 22px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+    font-family: "IBM Plex Mono", monospace;
+    border-left: 2px solid var(--accent);
+    padding-left: 14px;
+  }
+  .footnote strong { color: var(--ink); }
+
+  @media (max-width: 640px) {
+    .diagram-frame { padding: 12px; border-radius: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">CvSU Facility Services &amp; Maintenance System</p>
+  <h1>Use Case Diagram</h1>
+  <p class="dek">
+    Four actors, twenty-two use cases, derived directly from the implemented API routes and role checks
+    as of Phase 6 of the revision roadmap — not a conceptual sketch.
+  </p>
+
+  <div class="diagram-frame">
+    <div class="diagram-scroll">
+      <svg class="ucd" viewBox="0 0 1600 1080" role="img" aria-label="Use case diagram showing Student, Faculty, GSO Staff and Admin actors and their use cases within the CvSU Facility Services and Maintenance System boundary, including include, extend and generalization relationships.">
+        <defs>
+          <marker id="mOpen" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+            <path d="M1,1 L7,4 L1,7" fill="none" stroke="var(--dash)" stroke-width="1.4" />
+          </marker>
+          <marker id="mHollow" markerWidth="16" markerHeight="14" refX="13" refY="7" orient="auto" markerUnits="userSpaceOnUse">
+            <polygon points="1,1 13,7 1,13" class="hollow-tri" />
+          </marker>
+        </defs>
+
+        <!-- System boundary -->
+        <rect class="boundary" x="160" y="95" width="1260" height="920" rx="6" />
+        <text class="boundary-title" x="790" y="132">CvSU Facility Services &amp; Maintenance System</text>
+
+        <!-- ===== Actors ===== -->
+        <!-- Student -->
+        <g>
+          <circle class="actor-head" cx="75" cy="280" r="14" />
+          <path class="actor-mark" d="M75,294 L75,340 M53,310 L97,310 M75,340 L55,375 M75,340 L95,375" />
+          <text class="actor-label" x="75" y="398">Student</text>
+        </g>
+        <!-- Faculty -->
+        <g>
+          <circle class="actor-head" cx="75" cy="630" r="14" />
+          <path class="actor-mark" d="M75,644 L75,690 M53,660 L97,660 M75,690 L55,725 M75,690 L95,725" />
+          <text class="actor-label" x="75" y="748">Faculty</text>
+        </g>
+        <!-- GSO Staff -->
+        <g>
+          <circle class="actor-head" cx="1525" cy="460" r="14" />
+          <path class="actor-mark" d="M1525,474 L1525,520 M1503,490 L1547,490 M1525,520 L1505,555 M1525,520 L1545,555" />
+          <text class="actor-label" x="1525" y="578">GSO Staff</text>
+        </g>
+        <!-- Admin -->
+        <g>
+          <circle class="actor-head" cx="1525" cy="760" r="14" />
+          <path class="actor-mark" d="M1525,774 L1525,820 M1503,790 L1547,790 M1525,820 L1505,855 M1525,820 L1545,855" />
+          <text class="actor-label" x="1525" y="878">Admin</text>
+        </g>
+
+        <!-- Generalization: Admin --|> GSO Staff (arrow points at the more general actor, GSO Staff) -->
+        <path class="gen-line" d="M1547,790 L1568,790 L1568,490 L1547,490" marker-end="url(#mHollow)" />
+        <text class="gen-note" x="1578" y="644" transform="rotate(90 1578 644)" text-anchor="middle">generalization</text>
+
+        <!-- ===== Use cases: Student column ===== -->
+        <ellipse class="oval" cx="380" cy="190" rx="92" ry="26" />
+        <text class="uc-label" x="380" y="196">Register Account</text>
+
+        <ellipse class="oval" cx="380" cy="290" rx="100" ry="34" />
+        <text class="uc-label" x="380" y="284">Submit Maintenance</text>
+        <text class="uc-label" x="380" y="306">Report</text>
+
+        <ellipse class="oval" cx="380" cy="395" rx="90" ry="26" />
+        <text class="uc-label" x="380" y="401">Track Own Reports</text>
+
+        <ellipse class="oval" cx="380" cy="500" rx="110" ry="34" />
+        <text class="uc-label" x="380" y="494">Rate &amp; Give Feedback</text>
+        <text class="uc-label" x="380" y="516">(on resolved reports)</text>
+
+        <!-- Submit Report satellites -->
+        <ellipse class="oval" cx="655" cy="245" rx="106" ry="34" />
+        <text class="uc-label" x="655" y="239">Upload Supporting</text>
+        <text class="uc-label" x="655" y="261">Document</text>
+
+        <ellipse class="oval" cx="655" cy="352" rx="85" ry="26" />
+        <text class="uc-label" x="655" y="358">Upload Photo</text>
+
+        <path class="dep" d="M478,278 Q540,255 549,245" marker-end="url(#mOpen)" />
+        <text class="stereo" x="540" y="222">&lt;&lt;include&gt;&gt;</text>
+
+        <!-- extend arrow points FROM the extension back TO the base use case -->
+        <path class="dep" d="M570,350 Q540,335 478,304" marker-end="url(#mOpen)" />
+        <text class="stereo" x="540" y="332">&lt;&lt;extend&gt;&gt;</text>
+
+        <!-- ===== Use cases: Faculty column ===== -->
+        <ellipse class="oval" cx="380" cy="618" rx="102" ry="34" />
+        <text class="uc-label" x="380" y="612">Review Department</text>
+        <text class="uc-label" x="380" y="634">Reports</text>
+
+        <ellipse class="oval" cx="380" cy="718" rx="98" ry="26" />
+        <text class="uc-label" x="380" y="724">Forward Report to GSO</text>
+
+        <!-- ===== Shared: Login / Notifications ===== -->
+        <ellipse class="oval" cx="835" cy="190" rx="72" ry="24" />
+        <text class="uc-label" x="835" y="196">Login</text>
+
+        <ellipse class="oval" cx="1015" cy="190" rx="96" ry="26" />
+        <text class="uc-label" x="1015" y="196">View Notifications</text>
+
+        <!-- ===== GSO Staff primary column ===== -->
+        <ellipse class="oval" cx="930" cy="295" rx="98" ry="34" />
+        <text class="uc-label" x="930" y="289">Assign Report</text>
+        <text class="uc-label" x="930" y="311">Category</text>
+
+        <ellipse class="oval" cx="930" cy="400" rx="94" ry="26" />
+        <text class="uc-label" x="930" y="406">Acknowledge Report</text>
+
+        <ellipse class="oval" cx="930" cy="500" rx="100" ry="34" />
+        <text class="uc-label" x="930" y="494">Assign Personnel</text>
+        <text class="uc-label" x="930" y="516">to Report</text>
+
+        <ellipse class="oval" cx="930" cy="618" rx="98" ry="26" />
+        <text class="uc-label" x="930" y="624">Update Report Status</text>
+
+        <ellipse class="oval" cx="930" cy="718" rx="100" ry="34" />
+        <text class="uc-label" x="930" y="712">Update Personnel</text>
+        <text class="uc-label" x="930" y="734">Status</text>
+
+        <ellipse class="oval" cx="930" cy="818" rx="100" ry="34" />
+        <text class="uc-label" x="930" y="812">View Analytics</text>
+        <text class="uc-label" x="930" y="834">Dashboard</text>
+
+        <ellipse class="oval" cx="930" cy="918" rx="98" ry="34" />
+        <text class="uc-label" x="930" y="912">Export Analytics</text>
+        <text class="uc-label" x="930" y="934">as PDF</text>
+
+        <!-- GSO satellite -->
+        <ellipse class="oval" cx="1188" cy="500" rx="100" ry="34" />
+        <text class="uc-label" x="1188" y="494">Check Personnel</text>
+        <text class="uc-label" x="1188" y="516">Availability</text>
+
+        <path class="dep" d="M1030,500 L1082,500" marker-end="url(#mOpen)" />
+        <text class="stereo" x="1056" y="486">&lt;&lt;include&gt;&gt;</text>
+
+        <path class="dep" d="M930,534 Q930,576 930,589" marker-end="url(#mOpen)" />
+        <text class="stereo" x="985" y="568">&lt;&lt;include&gt;&gt;</text>
+
+        <!-- ===== Admin column ===== -->
+        <ellipse class="oval" cx="1200" cy="618" rx="104" ry="34" />
+        <text class="uc-label" x="1200" y="612">Manage User Accounts</text>
+        <text class="uc-label" x="1200" y="634">(all roles)</text>
+
+        <ellipse class="oval" cx="1200" cy="718" rx="98" ry="26" />
+        <text class="uc-label" x="1200" y="724">Manage Departments</text>
+
+        <ellipse class="oval" cx="1200" cy="818" rx="92" ry="26" />
+        <text class="uc-label" x="1200" y="824">View Audit Log</text>
+
+        <ellipse class="oval" cx="1200" cy="918" rx="100" ry="34" />
+        <text class="uc-label" x="1200" y="912">Manage Personnel</text>
+        <text class="uc-label" x="1200" y="934">Roster</text>
+
+        <!-- ===== Associations: Student ===== -->
+        <path class="assoc" d="M92,266 L288,196" />
+        <path class="assoc" d="M92,278 L280,288" />
+        <path class="assoc" d="M92,286 L290,378" />
+        <path class="assoc" d="M92,292 L270,488" />
+        <path class="assoc" d="M89,268 L763,196" />
+        <path class="assoc" d="M89,272 L919,196" />
+
+        <!-- ===== Associations: Faculty ===== -->
+        <path class="assoc" d="M92,616 L278,620" />
+        <path class="assoc" d="M92,624 L282,712" />
+        <path class="assoc" d="M89,617 L765,201" />
+        <path class="assoc" d="M89,613 L921,199" />
+
+        <!-- ===== Associations: GSO Staff ===== -->
+        <path class="assoc" d="M1511,446 L1028,303" />
+        <path class="assoc" d="M1511,452 L1024,404" />
+        <path class="assoc" d="M1511,459 L1030,493" />
+        <path class="assoc" d="M1511,466 L1028,614" />
+        <path class="assoc" d="M1511,472 L1030,712" />
+        <path class="assoc" d="M1511,478 L1030,810" />
+        <path class="assoc" d="M1511,483 L1028,908" />
+        <path class="assoc" d="M1511,443 L1288,502" />
+        <path class="assoc" d="M1512,447 L1111,197" />
+        <path class="assoc" d="M1512,443 L907,197" />
+
+        <!-- ===== Associations: Admin ===== -->
+        <path class="assoc" d="M1511,746 L1304,624" />
+        <path class="assoc" d="M1511,752 L1298,720" />
+        <path class="assoc" d="M1511,758 L1292,818" />
+        <path class="assoc" d="M1511,764 L1300,908" />
+        <path class="assoc" d="M1512,747 L1111,202" />
+        <path class="assoc" d="M1512,743 L907,202" />
+      </svg>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item">
+        <svg width="40" height="14" viewBox="0 0 40 14"><line x1="2" y1="7" x2="38" y2="7" stroke="currentColor" stroke-width="1.5" /></svg>
+        <span><b>Association</b> — actor performs the use case</span>
+      </div>
+      <div class="legend-item">
+        <svg width="40" height="14" viewBox="0 0 40 14"><line x1="2" y1="7" x2="32" y2="7" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" /><path d="M28,3 L36,7 L28,11" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        <span><b>&lt;&lt;include&gt;&gt;</b> — always runs as part of the base use case</span>
+      </div>
+      <div class="legend-item">
+        <svg width="40" height="14" viewBox="0 0 40 14"><line x1="2" y1="7" x2="32" y2="7" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" /><path d="M28,3 L36,7 L28,11" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        <span><b>&lt;&lt;extend&gt;&gt;</b> — optional, only sometimes runs</span>
+      </div>
+      <div class="legend-item">
+        <svg width="40" height="14" viewBox="0 0 40 14"><line x1="2" y1="7" x2="26" y2="7" stroke="currentColor" stroke-width="1.5" /><polygon points="26,2 38,7 26,12" fill="var(--paper-raised)" stroke="currentColor" stroke-width="1.5" /></svg>
+        <span><b>Generalization</b> — Admin inherits every GSO Staff use case</span>
+      </div>
+    </div>
+  </div>
+
+  <p class="footnote">
+    <strong>Report status flow:</strong> SUBMITTED → UNDER_REVIEW → FORWARDED_TO_GSO → ACKNOWLEDGED → IN_PROGRESS → RESOLVED → CLOSED
+    (or REJECTED at any GSO/Admin step). "Assign Personnel to Report" auto-advances ACKNOWLEDGED → IN_PROGRESS,
+    which is why it includes Update Report Status. GSO Staff can only change a worker's status field
+    (server-enforced) — full roster CRUD is Admin-only, inherited from the generalization above.
+  </p>
+</div>
+</body>
+</html>
