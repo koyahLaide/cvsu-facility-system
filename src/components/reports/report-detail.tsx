@@ -41,41 +41,12 @@ import { format } from 'date-fns'
 import { ReportType } from '@/types/report'
 import { FeedbackForm } from '@/components/reports/feedback-form'
 import { PersonnelAssignment } from '@/components/personnel/personnel-assignment'
+import { STATUS_META, CATEGORY_META, getCategoryMeta } from '@/lib/report-meta'
 
 interface ReportDetailProps {
   report: ReportType | null
   open: boolean
   onOpenChange: (open: boolean) => void
-}
-
-const statusColors: Record<string, string> = {
-  SUBMITTED: 'bg-gray-100 text-gray-800',
-  UNDER_REVIEW: 'bg-yellow-100 text-yellow-800',
-  FORWARDED_TO_GSO: 'bg-orange-100 text-orange-800',
-  ACKNOWLEDGED: 'bg-cyan-100 text-cyan-800',
-  IN_PROGRESS: 'bg-blue-100 text-blue-800',
-  RESOLVED: 'bg-green-100 text-green-800',
-  REJECTED: 'bg-red-100 text-red-800',
-  CLOSED: 'bg-gray-100 text-gray-600'
-}
-
-const statusLabels: Record<string, string> = {
-  SUBMITTED: 'Submitted',
-  UNDER_REVIEW: 'Under Review',
-  FORWARDED_TO_GSO: 'Forwarded to GSO',
-  ACKNOWLEDGED: 'Acknowledged',
-  IN_PROGRESS: 'In Progress',
-  RESOLVED: 'Resolved',
-  REJECTED: 'Rejected',
-  CLOSED: 'Closed'
-}
-
-const categoryIcons: Record<string, string> = {
-  CARPENTRY: '🔨',
-  MASONRY: '🧱',
-  PLUMBING: '🚿',
-  ELECTRICAL: '⚡',
-  AUXILIARY: '🔧',
 }
 
 const priorityColors: Record<Priority, string> = {
@@ -182,18 +153,26 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
             <span className="text-sm font-mono text-muted-foreground">
               {report.ticketNumber}
             </span>
-            <Badge className={statusColors[report.status]}>
-              {statusLabels[report.status]}
+            <Badge className={STATUS_META[report.status].badgeClass}>
+              {STATUS_META[report.status].label}
             </Badge>
             <Badge className={priorityColors[report.priority]}>
               {report.priority}
             </Badge>
           </div>
           <DialogTitle className="text-xl">{report.title}</DialogTitle>
-          <DialogDescription>
-            {report.category
-              ? `${categoryIcons[report.category] ?? '📋'} ${report.category}`
-              : 'Category not yet assigned'}
+          <DialogDescription className="flex items-center gap-1.5">
+            {report.category ? (
+              <>
+                {(() => {
+                  const CategoryIcon = getCategoryMeta(report.category).icon
+                  return <CategoryIcon className="w-4 h-4" />
+                })()}
+                {getCategoryMeta(report.category).label}
+              </>
+            ) : (
+              'Category not yet assigned'
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -284,13 +263,21 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
 
             <Separator />
 
-            {/* Status Update Section */}
+            {/* Status Update Section — for faculty this is just review + forward
+                to GSO, not a formal approval step, so it's labeled and worded
+                to match what's actually happening instead of a generic
+                "Update Status" control. */}
             {canUpdateStatus && availableStatuses.length > 0 && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <History className="w-4 h-4" />
-                  <Label>Update Status</Label>
+                  {userRole === 'FACULTY' ? <Send className="w-4 h-4" /> : <History className="w-4 h-4" />}
+                  <Label>{userRole === 'FACULTY' ? 'Review & Forward to GSO' : 'Update Status'}</Label>
                 </div>
+                {userRole === 'FACULTY' && (
+                  <p className="text-sm text-muted-foreground">
+                    Mark this report as under review, then forward it to the General Services Office when it&apos;s ready for action.
+                  </p>
+                )}
                 <div className="flex gap-2">
                   <Select
                     value={selectedStatus || ''}
@@ -302,7 +289,7 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                     <SelectContent>
                       {availableStatuses.map((status) => (
                         <SelectItem key={status} value={status}>
-                          {statusLabels[status]}
+                          {STATUS_META[status as keyof typeof STATUS_META].label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -336,8 +323,12 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                 <div className="flex items-center gap-2">
                   <Label>Assign Category</Label>
                   {report.category && (
-                    <Badge variant="outline">
-                      {categoryIcons[report.category] ?? '📋'} {report.category}
+                    <Badge variant="outline" className="flex items-center gap-1.5">
+                      {(() => {
+                        const CategoryIcon = getCategoryMeta(report.category).icon
+                        return <CategoryIcon className="w-3.5 h-3.5" />
+                      })()}
+                      {getCategoryMeta(report.category).label}
                     </Badge>
                   )}
                 </div>
@@ -350,9 +341,10 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
-                      {(['CARPENTRY', 'MASONRY', 'PLUMBING', 'ELECTRICAL', 'AUXILIARY'] as const).map((cat) => (
-                        <SelectItem key={cat} value={cat}>
-                          {categoryIcons[cat]} {cat.charAt(0) + cat.slice(1).toLowerCase()}
+                      {(Object.entries(CATEGORY_META) as [keyof typeof CATEGORY_META, typeof CATEGORY_META[keyof typeof CATEGORY_META]][]).map(([cat, meta]) => (
+                        <SelectItem key={cat} value={cat} className="flex items-center gap-1.5">
+                          <meta.icon className="w-3.5 h-3.5" />
+                          {meta.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -395,8 +387,8 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                       : history.createdAt
                     return (
                       <div key={history.id} className="flex items-start gap-2 text-sm p-2 bg-muted/50 rounded">
-                        <Badge variant="outline" className={statusColors[history.status]}>
-                          {statusLabels[history.status]}
+                        <Badge variant="outline" className={STATUS_META[history.status as keyof typeof STATUS_META].badgeClass}>
+                          {STATUS_META[history.status as keyof typeof STATUS_META].label}
                         </Badge>
                         <div className="flex-1">
                           <div className="flex justify-between">
