@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Search, ChevronLeft, ChevronRight, Filter } from 'lucide-react'
 import { Priority, Category } from '@prisma/client'
 import { ReportType } from '@/types/report'
+import { STATUS_META, CATEGORY_META } from '@/lib/report-meta'
 
 type Report = ReportType & {
   images?: { id: string; url: string }[]
@@ -32,30 +33,13 @@ interface PaginatedResponse {
   }
 }
 
-const statusLabels: Record<string, string> = {
-  SUBMITTED: 'Submitted',
-  UNDER_REVIEW: 'Under Review',
-  FORWARDED_TO_GSO: 'Forwarded to GSO',
-  ACKNOWLEDGED: 'Acknowledged',
-  IN_PROGRESS: 'In Progress',
-  RESOLVED: 'Resolved',
-  REJECTED: 'Rejected',
-  CLOSED: 'Closed',
-}
+const statusLabels: Record<string, string> = Object.fromEntries(
+  Object.entries(STATUS_META).map(([status, meta]) => [status, meta.label])
+)
 
-const categoryLabels: Record<Category, string> = {
-  ELECTRICAL: 'Electrical',
-  PLUMBING: 'Plumbing',
-  STRUCTURAL: 'Structural',
-  CLEANING: 'Cleaning',
-  LANDSCAPING: 'Landscaping',
-  HVAC: 'HVAC',
-  SAFETY: 'Safety',
-  OBSTRUCTION: 'Obstruction',
-  FURNITURE: 'Furniture',
-  EQUIPMENT: 'Equipment',
-  OTHER: 'Other',
-}
+const categoryLabels: Record<Category, string> = Object.fromEntries(
+  Object.entries(CATEGORY_META).map(([category, meta]) => [category, meta.label])
+) as Record<Category, string>
 
 const priorityLabels: Record<Priority, string> = {
   LOW: 'Low',

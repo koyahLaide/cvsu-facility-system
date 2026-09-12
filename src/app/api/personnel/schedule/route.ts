@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isGSOOrAdmin } from '@/lib/permissions'
 
 function startOfDay(date: Date): Date {
   const d = new Date(date)
@@ -12,7 +13,7 @@ function startOfDay(date: Date): Date {
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session?.user || (session.user.role !== 'ADMIN' && session.user.role !== 'GSO_STAFF')) {
+    if (!session?.user || !isGSOOrAdmin(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 

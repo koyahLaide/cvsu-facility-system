@@ -13,6 +13,7 @@ import {
 import { Priority } from '@prisma/client'
 import { ReportType } from '@/types/report'
 import { formatDistanceToNow } from 'date-fns'
+import { STATUS_META, getCategoryMeta } from '@/lib/report-meta'
 
 interface ReportCardProps {
   report: ReportType
@@ -20,41 +21,11 @@ interface ReportCardProps {
   onClick?: () => void
 }
 
-const statusColors: Record<string, string> = {
-  SUBMITTED: 'bg-gray-100 text-gray-800',
-  UNDER_REVIEW: 'bg-yellow-100 text-yellow-800',
-  FORWARDED_TO_GSO: 'bg-orange-100 text-orange-800',
-  ACKNOWLEDGED: 'bg-cyan-100 text-cyan-800',
-  IN_PROGRESS: 'bg-blue-100 text-blue-800',
-  RESOLVED: 'bg-green-100 text-green-800',
-  REJECTED: 'bg-red-100 text-red-800',
-  CLOSED: 'bg-gray-100 text-gray-600'
-}
-
-const statusLabels: Record<string, string> = {
-  SUBMITTED: 'Submitted',
-  UNDER_REVIEW: 'Under Review',
-  FORWARDED_TO_GSO: 'Forwarded to GSO',
-  ACKNOWLEDGED: 'Acknowledged',
-  IN_PROGRESS: 'In Progress',
-  RESOLVED: 'Resolved',
-  REJECTED: 'Rejected',
-  CLOSED: 'Closed'
-}
-
 const priorityColors: Record<Priority, string> = {
   LOW: 'border-l-gray-400',
   MEDIUM: 'border-l-yellow-500',
   HIGH: 'border-l-orange-500',
   URGENT: 'border-l-red-500 animate-pulse'
-}
-
-const categoryIcons: Record<string, string> = {
-  CARPENTRY: '🔨',
-  MASONRY: '🧱',
-  PLUMBING: '🚿',
-  ELECTRICAL: '⚡',
-  AUXILIARY: '🔧',
 }
 
 export function ReportCard({ report, onViewDetails, onClick }: ReportCardProps) {
@@ -80,14 +51,17 @@ export function ReportCard({ report, onViewDetails, onClick }: ReportCardProps) 
               <span className="text-sm font-mono text-muted-foreground">
                 {report.ticketNumber}
               </span>
-              <Badge variant="secondary" className={statusColors[report.status]}>
-                {statusLabels[report.status]}
+              <Badge variant="secondary" className={STATUS_META[report.status].badgeClass}>
+                {STATUS_META[report.status].label}
               </Badge>
             </div>
             <h3 className="font-semibold text-lg line-clamp-1">{report.title}</h3>
           </div>
-          <div className="text-2xl">
-            {report.category ? (categoryIcons[report.category] ?? '📋') : '❓'}
+          <div className="text-muted-foreground" title={getCategoryMeta(report.category).label}>
+            {(() => {
+              const CategoryIcon = getCategoryMeta(report.category).icon
+              return <CategoryIcon className="w-6 h-6" />
+            })()}
           </div>
         </div>
       </CardHeader>

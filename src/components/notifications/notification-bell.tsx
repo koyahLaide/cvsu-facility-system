@@ -12,10 +12,23 @@ import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Bell, Check, Loader2 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
+import { ReportDetail } from '@/components/reports/report-detail'
+import { ReportType } from '@/types/report'
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false)
+  const [openReportId, setOpenReportId] = useState<string | null>(null)
   const queryClient = useQueryClient()
+
+  const { data: openReport } = useQuery<ReportType>({
+    queryKey: ['reports', openReportId],
+    queryFn: async () => {
+      const response = await fetch(`/api/reports/${openReportId}`, { credentials: 'include' })
+      if (!response.ok) throw new Error('Failed to load report')
+      return response.json()
+    },
+    enabled: !!openReportId
+  })
 
   const { data, isLoading } = useQuery({
     queryKey: ['notifications'],
@@ -46,6 +59,7 @@ export function NotificationBell() {
   const unreadCount = data?.unreadCount || 0
 
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="relative">
@@ -109,6 +123,10 @@ export function NotificationBell() {
                     if (!notification.isRead) {
                       markReadMutation.mutate({ notificationId: notification.id })
                     }
+                    if (notification.report) {
+                      setOpenReportId(notification.report.id)
+                      setOpen(false)
+                    }
                   }}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -137,5 +155,12 @@ export function NotificationBell() {
         )}
       </PopoverContent>
     </Popover>
+
+    <ReportDetail
+      report={openReport ?? null}
+      open={!!openReportId}
+      onOpenChange={(nextOpen) => !nextOpen && setOpenReportId(null)}
+    />
+    </>
   )
 }

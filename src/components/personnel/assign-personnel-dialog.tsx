@@ -20,6 +20,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Loader2, UserCog, Clock } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { format } from 'date-fns'
+import { SPECIALIZATION_META, getCategoryMeta } from '@/lib/report-meta'
 
 type Specialization = 'CARPENTRY' | 'MASONRY' | 'PLUMBING' | 'ELECTRICAL' | 'AUXILIARY' | 'GENERAL'
 
@@ -40,22 +41,9 @@ interface Personnel {
   isAvailable: boolean
 }
 
-const specializationLabels: Record<Specialization, string> = {
-  CARPENTRY: '🔨 Carpentry',
-  MASONRY: '🧱 Masonry',
-  PLUMBING: '🚿 Plumbing',
-  ELECTRICAL: '⚡ Electrical',
-  AUXILIARY: '🔧 Auxiliary',
-  GENERAL: '🛠️ General'
-}
-
-const categoryIcons: Record<string, string> = {
-  CARPENTRY: '🔨',
-  MASONRY: '🧱',
-  PLUMBING: '🚿',
-  ELECTRICAL: '⚡',
-  AUXILIARY: '🔧'
-}
+const specializationLabels: Record<Specialization, string> = Object.fromEntries(
+  Object.entries(SPECIALIZATION_META).map(([key, meta]) => [key, meta.label])
+) as Record<Specialization, string>
 
 interface AssignPersonnelDialogProps {
   reportId: string
@@ -157,8 +145,12 @@ export function AssignPersonnelDialog({
           <div className="flex items-center gap-2">
             <span className="font-mono text-muted-foreground">{reportTicketNumber}</span>
             {reportCategory && (
-              <Badge variant="outline">
-                {categoryIcons[reportCategory] ?? '📋'} {reportCategory}
+              <Badge variant="outline" className="flex items-center gap-1.5">
+                {(() => {
+                  const CategoryIcon = getCategoryMeta(reportCategory).icon
+                  return <CategoryIcon className="w-3.5 h-3.5" />
+                })()}
+                {getCategoryMeta(reportCategory).label}
               </Badge>
             )}
           </div>

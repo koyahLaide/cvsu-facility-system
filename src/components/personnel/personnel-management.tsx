@@ -67,6 +67,7 @@ import {
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { format } from 'date-fns'
+import { SPECIALIZATION_META } from '@/lib/report-meta'
 
 type Specialization = 'CARPENTRY' | 'MASONRY' | 'PLUMBING' | 'ELECTRICAL' | 'AUXILIARY' | 'GENERAL'
 type PersonnelStatus = 'ACTIVE' | 'ON_LEAVE' | 'INACTIVE'
@@ -93,14 +94,9 @@ interface Personnel {
   isAvailable: boolean
 }
 
-const specializationLabels: Record<Specialization, string> = {
-  CARPENTRY: '🔨 Carpentry',
-  MASONRY: '🧱 Masonry',
-  PLUMBING: '🚿 Plumbing',
-  ELECTRICAL: '⚡ Electrical',
-  AUXILIARY: '🔧 Auxiliary',
-  GENERAL: '🛠️ General'
-}
+const specializationLabels: Record<Specialization, string> = Object.fromEntries(
+  Object.entries(SPECIALIZATION_META).map(([key, meta]) => [key, meta.label])
+) as Record<Specialization, string>
 
 const statusBadgeClass: Record<PersonnelStatus, string> = {
   ACTIVE: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',

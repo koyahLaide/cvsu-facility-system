@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isFaculty, isGSOOrAdmin, isStudent } from '@/lib/permissions'
 
 export async function GET(
   request: NextRequest,
@@ -20,10 +21,9 @@ export async function GET(
     }
 
     const canView =
-      session.user.role === 'GSO_STAFF' ||
-      session.user.role === 'ADMIN' ||
-      (session.user.role === 'STUDENT' && report.reporterId === session.user.id) ||
-      (session.user.role === 'FACULTY' && report.departmentId === session.user.departmentId)
+      isGSOOrAdmin(session.user.role) ||
+      (isStudent(session.user.role) && report.reporterId === session.user.id) ||
+      (isFaculty(session.user.role) && report.departmentId === session.user.departmentId)
 
     if (!canView) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -33,7 +33,7 @@ export async function GET(
       where: {
         reportId: id,
         // Hide internal comments from students
-        ...(session.user.role === 'STUDENT' ? { isInternal: false } : {})
+        ...(isStudent(session.user.role) ? { isInternal: false } : {})
       },
       include: {
         author: {
@@ -81,10 +81,7 @@ export async function POST(
     }
 
     // Only staff can add internal comments
-    const canAddInternal =
-      session.user.role === 'FACULTY' ||
-      session.user.role === 'GSO_STAFF' ||
-      session.user.role === 'ADMIN'
+    const canAddInternal = isFaculty(session.user.role) || isGSOOrAdmin(session.user.role)
 
     const comment = await prisma.comment.create({
       data: {
