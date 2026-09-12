@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isGSOOrAdmin } from '@/lib/permissions'
+import { Category } from '@prisma/client'
 
 export async function GET(
   _request: NextRequest,
@@ -61,12 +63,12 @@ export async function PATCH(
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    if (session.user.role !== 'GSO_STAFF' && session.user.role !== 'ADMIN') {
+    if (!isGSOOrAdmin(session.user.role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
     const { id } = await params
     const { category } = await request.json()
-    const validCategories = ['CARPENTRY', 'MASONRY', 'PLUMBING', 'ELECTRICAL', 'AUXILIARY']
+    const validCategories = Object.values(Category)
     if (!validCategories.includes(category)) {
       return NextResponse.json({ error: 'Invalid category' }, { status: 400 })
     }

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isAdmin, isGSOOrAdmin } from '@/lib/permissions'
+import { logAudit } from '@/lib/audit'
 import { z } from 'zod'
 import { Specialization, PersonnelStatus, Prisma } from '@prisma/client'
 
@@ -20,7 +22,7 @@ const createPersonnelSchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session?.user || (session.user.role !== 'ADMIN' && session.user.role !== 'GSO_STAFF')) {
+    if (!session?.user || !isGSOOrAdmin(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -52,39 +54,55 @@ export async function GET(request: NextRequest) {
     })
 
     const now = new Date()
+    const personnelIds = personnel.map((p) => p.id)
 
-    const enriched = await Promise.all(
-      personnel.map(async (p) => {
-        const [currentTask, upcomingTask] = await Promise.all([
-          prisma.taskSchedule.findFirst({
+    // Fetch current/upcoming tasks for every worker in 2 queries total instead
+    // of 2 per worker — the previous N+1 pattern (1 + 2*N Prisma calls, all
+    // racing for this project's single pooled DB connection) timed out and
+    // 500'd once there were enough personnel rows to matter.
+    const [currentTasks, upcomingTasks] = personnelIds.length === 0
+      ? [[], []]
+      : await Promise.all([
+          prisma.taskSchedule.findMany({
             where: {
-              personnelId: p.id,
+              personnelId: { in: personnelIds },
               OR: [
                 { status: 'IN_PROGRESS' },
                 { status: 'SCHEDULED', startTime: { lte: now }, endTime: { gte: now } }
               ]
             },
-            include: { report: { select: { id: true, ticketNumber: true, title: true } } }
+            include: { report: { select: { id: true, ticketNumber: true, title: true } } },
+            orderBy: { startTime: 'asc' }
           }),
-          prisma.taskSchedule.findFirst({
+          prisma.taskSchedule.findMany({
             where: {
-              personnelId: p.id,
+              personnelId: { in: personnelIds },
               startTime: { gt: now },
               status: { in: ['SCHEDULED', 'IN_PROGRESS'] }
             },
-            orderBy: { startTime: 'asc' },
-            include: { report: { select: { id: true, ticketNumber: true, title: true } } }
+            include: { report: { select: { id: true, ticketNumber: true, title: true } } },
+            orderBy: { startTime: 'asc' }
           })
         ])
 
-        return {
-          ...p,
-          currentTask,
-          upcomingTask,
-          isAvailable: p.status === 'ACTIVE' && !currentTask
-        }
-      })
-    )
+    const currentTaskByPersonnel = new Map<string, (typeof currentTasks)[number]>()
+    for (const task of currentTasks) {
+      if (!currentTaskByPersonnel.has(task.personnelId)) currentTaskByPersonnel.set(task.personnelId, task)
+    }
+    const upcomingTaskByPersonnel = new Map<string, (typeof upcomingTasks)[number]>()
+    for (const task of upcomingTasks) {
+      if (!upcomingTaskByPersonnel.has(task.personnelId)) upcomingTaskByPersonnel.set(task.personnelId, task)
+    }
+
+    const enriched = personnel.map((p) => {
+      const currentTask = currentTaskByPersonnel.get(p.id) ?? null
+      return {
+        ...p,
+        currentTask,
+        upcomingTask: upcomingTaskByPersonnel.get(p.id) ?? null,
+        isAvailable: p.status === 'ACTIVE' && !currentTask
+      }
+    })
 
     return NextResponse.json({ personnel: JSON.parse(JSON.stringify(enriched)) })
   } catch (error) {
@@ -96,7 +114,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session?.user || session.user.role !== 'ADMIN') {
+    if (!session?.user || !isAdmin(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -123,6 +141,12 @@ export async function POST(request: NextRequest) {
         position: data.position || null,
         hireDate: data.hireDate ? new Date(data.hireDate) : undefined
       }
+    })
+
+    await logAudit({
+      userId: session.user.id,
+      action: 'PERSONNEL_CREATED',
+      details: `Added personnel ${fullName} (${data.employeeId})`
     })
 
     return NextResponse.json(personnel, { status: 201 })

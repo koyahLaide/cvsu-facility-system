@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isGSOOrAdmin } from '@/lib/permissions'
+import { logAudit } from '@/lib/audit'
 import { z } from 'zod'
 
 const assignSchema = z.object({
@@ -16,10 +18,6 @@ const updateTaskSchema = z.object({
   actualEndTime: z.string().optional(),
   notes: z.string().optional()
 })
-
-function isGSOOrAdmin(role: string | undefined) {
-  return role === 'GSO_STAFF' || role === 'ADMIN'
-}
 
 export async function POST(
   request: NextRequest,
@@ -133,6 +131,13 @@ export async function POST(
       }
 
       return { assignment, taskSchedule, updatedReport }
+    })
+
+    await logAudit({
+      userId: session.user.id,
+      action: 'PERSONNEL_ASSIGNED',
+      details: `Assigned ${personnel.fullName} (${personnel.employeeId}) to report ${report.ticketNumber}`,
+      reportId
     })
 
     if (report.reporterId) {
@@ -258,7 +263,7 @@ export async function PATCH(
       ? (data.actualEndTime ? new Date(data.actualEndTime) : new Date())
       : undefined
 
-    await prisma.$transaction(async (tx) => {
+    const { resolvedReport } = await prisma.$transaction(async (tx) => {
       await tx.personnelAssignment.update({
         where: { id: assignment.id },
         data: {
@@ -279,6 +284,8 @@ export async function PATCH(
         })
       }
 
+      let resolvedReport: { reporterId: string | null; title: string } | null = null
+
       if (data.action === 'complete') {
         const report = await tx.report.findUnique({ where: { id: reportId } })
         if (report && report.status === 'IN_PROGRESS') {
@@ -296,6 +303,7 @@ export async function PATCH(
               }
             }
           })
+          resolvedReport = { reporterId: report.reporterId, title: report.title }
         }
       } else {
         await tx.statusHistory.create({
@@ -307,6 +315,30 @@ export async function PATCH(
           }
         })
       }
+
+      return { resolvedReport }
+    })
+
+    // The status route notifies the reporter on every manual status change;
+    // this path resolves the report as a side effect of task completion, so
+    // it needs the same notification to keep both paths to RESOLVED consistent.
+    if (resolvedReport?.reporterId) {
+      await prisma.notification.create({
+        data: {
+          title: 'Report Status Updated',
+          message: `Your report "${resolvedReport.title}" status has been updated to RESOLVED.`,
+          type: 'REPORT_UPDATE',
+          userId: resolvedReport.reporterId,
+          reportId
+        }
+      })
+    }
+
+    await logAudit({
+      userId: session.user.id,
+      action: `TASK_${data.action.toUpperCase()}`,
+      details: `Task ${data.action} for assignment on report ${reportId}`,
+      reportId
     })
 
     return NextResponse.json({ success: true, status: newStatus })

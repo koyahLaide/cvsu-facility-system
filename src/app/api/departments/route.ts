@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isAdmin } from '@/lib/permissions'
+import { logAudit } from '@/lib/audit'
 
 export async function GET() {
   try {
@@ -23,7 +25,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session?.user || session.user.role !== 'ADMIN') {
+    if (!session?.user || !isAdmin(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -63,6 +65,12 @@ export async function POST(request: NextRequest) {
         description: description || null,
         location: location || null
       }
+    })
+
+    await logAudit({
+      userId: session.user.id,
+      action: 'DEPARTMENT_CREATED',
+      details: `Created department ${department.name} (${department.code})`
     })
 
     return NextResponse.json(department)

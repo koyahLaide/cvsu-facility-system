@@ -16,7 +16,7 @@ const createReportSchema = z.object({
   specificLocation: z.string().optional(),
   isAnonymous: z.boolean().optional(),
   reporterContact: z.string().optional(),
-  documentUrl: z.string().optional(),
+  documentUrl: z.string().min(1, 'Supporting document is required'),
   imageUrl: z.string().optional()
 })
 

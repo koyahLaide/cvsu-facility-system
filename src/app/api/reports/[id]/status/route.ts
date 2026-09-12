@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isFaculty, isGSOOrAdmin } from '@/lib/permissions'
+import { logAudit } from '@/lib/audit'
 import { ReportStatus } from '@prisma/client'
 
 export async function PUT(
@@ -33,14 +35,14 @@ export async function PUT(
 
     // Check permissions based on role
     const facultyStatuses = ['UNDER_REVIEW', 'FORWARDED_TO_GSO']
-    if (session.user.role === 'FACULTY') {
+    if (isFaculty(session.user.role)) {
       if (!facultyStatuses.includes(status)) {
         return NextResponse.json({ error: 'Faculty can only set UNDER_REVIEW or FORWARDED_TO_GSO' }, { status: 403 })
       }
       if (currentReport.departmentId !== session.user.departmentId) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       }
-    } else if (session.user.role !== 'GSO_STAFF' && session.user.role !== 'ADMIN') {
+    } else if (!isGSOOrAdmin(session.user.role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
@@ -58,7 +60,7 @@ export async function PUT(
 
     if (assignedToId) {
       const assignee = await prisma.user.findUnique({ where: { id: assignedToId } })
-      if (!assignee || (assignee.role !== 'GSO_STAFF' && assignee.role !== 'ADMIN')) {
+      if (!assignee || !isGSOOrAdmin(assignee.role)) {
         return NextResponse.json({ error: 'assignedToId must be a valid GSO staff or admin user' }, { status: 400 })
       }
       updateData.assignedToId = assignedToId
@@ -84,6 +86,13 @@ export async function PUT(
           orderBy: { createdAt: 'desc' }
         }
       }
+    })
+
+    await logAudit({
+      userId: session.user.id,
+      action: 'REPORT_STATUS_CHANGED',
+      details: `${currentReport.status} → ${status}${notes ? `: ${notes}` : ''}`,
+      reportId: id
     })
 
     // Create notification for reporter if not anonymous

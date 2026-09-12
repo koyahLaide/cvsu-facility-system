@@ -83,6 +83,76 @@ export async function GET() {
       avgResolutionTime = Math.round(totalHours / resolvedReports.length)
     }
 
+    // --- Time-series data for the Analytics Dashboard charts (GSO/Admin only) ---
+    // Aggregated in JS from one bounded findMany rather than per-bucket raw SQL,
+    // since report volume is modest and this keeps it portable across DBs.
+    let dailyVolume: { date: string; count: number }[] = []
+    let monthlyVolume: { month: string; count: number; resolved: number }[] = []
+    let biMonthlyVolume: { period: string; count: number; resolved: number }[] = []
+
+    if (session.user.role === 'GSO_STAFF' || session.user.role === 'ADMIN') {
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+      const twelveMonthsAgo = new Date()
+      twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 11)
+      twelveMonthsAgo.setDate(1)
+      twelveMonthsAgo.setHours(0, 0, 0, 0)
+
+      const trendReports = await prisma.report.findMany({
+        where: { createdAt: { gte: twelveMonthsAgo } },
+        select: { createdAt: true, status: true }
+      })
+
+      // Daily volume — last 30 days, zero-filled.
+      const dailyMap = new Map<string, number>()
+      const thirtyDaysAgo = new Date()
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29)
+      thirtyDaysAgo.setHours(0, 0, 0, 0)
+      for (let i = 0; i < 30; i++) {
+        const d = new Date(thirtyDaysAgo)
+        d.setDate(d.getDate() + i)
+        dailyMap.set(d.toISOString().slice(0, 10), 0)
+      }
+      for (const r of trendReports) {
+        const key = r.createdAt.toISOString().slice(0, 10)
+        if (dailyMap.has(key)) dailyMap.set(key, (dailyMap.get(key) ?? 0) + 1)
+      }
+      dailyVolume = Array.from(dailyMap.entries()).map(([date, count]) => ({ date, count }))
+
+      // 12 zero-filled monthly buckets, used both for the monthly chart
+      // (last 6) and paired up into bi-monthly buckets (all 12 -> 6 pairs).
+      const monthBuckets: { key: string; label: string; count: number; resolved: number }[] = []
+      for (let i = 0; i < 12; i++) {
+        const d = new Date(twelveMonthsAgo)
+        d.setMonth(d.getMonth() + i)
+        monthBuckets.push({
+          key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+          label: `${monthNames[d.getMonth()]} ${d.getFullYear()}`,
+          count: 0,
+          resolved: 0
+        })
+      }
+      const monthIndex = new Map(monthBuckets.map((b, i) => [b.key, i]))
+      for (const r of trendReports) {
+        const key = `${r.createdAt.getFullYear()}-${String(r.createdAt.getMonth() + 1).padStart(2, '0')}`
+        const idx = monthIndex.get(key)
+        if (idx === undefined) continue
+        monthBuckets[idx].count += 1
+        if (r.status === 'RESOLVED' || r.status === 'CLOSED') monthBuckets[idx].resolved += 1
+      }
+
+      monthlyVolume = monthBuckets.slice(-6).map((b) => ({ month: b.label, count: b.count, resolved: b.resolved }))
+
+      for (let i = 0; i < monthBuckets.length; i += 2) {
+        const [a, b] = [monthBuckets[i], monthBuckets[i + 1]]
+        biMonthlyVolume.push({
+          period: `${a.label.split(' ')[0]}–${b.label}`,
+          count: a.count + b.count,
+          resolved: a.resolved + b.resolved
+        })
+      }
+    }
+
     // Reports for faculty's department
     let departmentReports = 0
     if (session.user.role === 'FACULTY' && session.user.departmentId) {
@@ -123,7 +193,10 @@ export async function GET() {
       resolvedThisMonth,
       avgResolutionTime,
       departmentReports,
-      userReports
+      userReports,
+      dailyVolume,
+      monthlyVolume,
+      biMonthlyVolume
     })
   } catch (error) {
     console.error('Error fetching statistics:', error)

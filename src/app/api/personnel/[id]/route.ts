@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isAdmin, isGSOStaff, isGSOOrAdmin } from '@/lib/permissions'
+import { logAudit } from '@/lib/audit'
 import { z } from 'zod'
 import { Specialization, PersonnelStatus } from '@prisma/client'
 
@@ -23,7 +25,7 @@ export async function GET(
 ) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session?.user || (session.user.role !== 'ADMIN' && session.user.role !== 'GSO_STAFF')) {
+    if (!session?.user || !isGSOOrAdmin(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -76,7 +78,7 @@ export async function PATCH(
   try {
     const session = await getServerSession(authOptions)
     const role = session?.user?.role
-    if (!session?.user || (role !== 'ADMIN' && role !== 'GSO_STAFF')) {
+    if (!session?.user || !isGSOOrAdmin(role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -84,7 +86,7 @@ export async function PATCH(
     const body = await request.json()
     const data = updatePersonnelSchema.parse(body)
 
-    if (role === 'GSO_STAFF' && Object.keys(data).some((key) => key !== 'status')) {
+    if (isGSOStaff(role) && Object.keys(data).some((key) => key !== 'status')) {
       return NextResponse.json({ error: 'GSO staff can only update personnel status' }, { status: 403 })
     }
 
@@ -119,6 +121,12 @@ export async function PATCH(
       data: updateData
     })
 
+    await logAudit({
+      userId: session.user.id,
+      action: 'PERSONNEL_UPDATED',
+      details: `Updated personnel ${current.fullName} (${current.employeeId})`
+    })
+
     return NextResponse.json(personnel)
   } catch (error) {
     console.error('[Personnel API] PATCH error:', error)
@@ -135,11 +143,16 @@ export async function DELETE(
 ) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session?.user || session.user.role !== 'ADMIN') {
+    if (!session?.user || !isAdmin(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { id } = await params
+
+    const existing = await prisma.personnel.findUnique({ where: { id } })
+    if (!existing) {
+      return NextResponse.json({ error: 'Personnel not found' }, { status: 404 })
+    }
 
     const activeCount = await prisma.personnelAssignment.count({
       where: { personnelId: id, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } }
@@ -153,6 +166,12 @@ export async function DELETE(
     }
 
     await prisma.personnel.delete({ where: { id } })
+
+    await logAudit({
+      userId: session.user.id,
+      action: 'PERSONNEL_DELETED',
+      details: `Removed personnel ${existing.fullName} (${existing.employeeId})`
+    })
 
     return NextResponse.json({ success: true })
   } catch (error) {
