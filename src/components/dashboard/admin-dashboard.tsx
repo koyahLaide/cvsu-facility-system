@@ -29,6 +29,8 @@ import {
 import { ReportCard } from '@/components/reports/report-card'
 import { ReportDetail } from '@/components/reports/report-detail'
 import { PersonnelManagement } from '@/components/personnel/personnel-management'
+import { AnalyticsCharts } from '@/components/dashboard/analytics-charts'
+import { AuditLogPanel } from '@/components/dashboard/audit-log'
 import {
   Building2,
   FileText,
@@ -38,7 +40,8 @@ import {
   Search,
   Plus,
   Users,
-  UserCog
+  UserCog,
+  History
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { ReportType } from '@/types/report'
@@ -51,6 +54,25 @@ interface Department {
   description?: string | null
 }
 
+interface UserAccount {
+  id: string
+  name: string
+  email: string
+  role: 'STUDENT' | 'FACULTY' | 'GSO_STAFF' | 'ADMIN'
+  isActive: boolean
+  createdAt: string
+  studentId?: string | null
+  employeeId?: string | null
+  department?: { name: string } | null
+}
+
+const ROLE_LABELS: Record<UserAccount['role'], string> = {
+  STUDENT: 'Student',
+  FACULTY: 'Faculty',
+  GSO_STAFF: 'GSO Personnel',
+  ADMIN: 'GSO Admin'
+}
+
 export function AdminDashboard() {
   const { data: session, status } = useSession()
   const queryClient = useQueryClient()
@@ -61,6 +83,7 @@ export function AdminDashboard() {
   const [isAddDeptOpen, setIsAddDeptOpen] = useState(false)
   const [isAddUserOpen, setIsAddUserOpen] = useState(false)
   const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'GSO_STAFF' as 'GSO_STAFF' | 'ADMIN' })
+  const [userRoleFilter, setUserRoleFilter] = useState<'ALL' | 'STUDENT' | 'FACULTY' | 'GSO_STAFF' | 'ADMIN'>('ALL')
   const [newDept, setNewDept] = useState({
     name: '',
     code: '',
@@ -147,9 +170,9 @@ export function AdminDashboard() {
     }
   })
 
-  // GSO users query
-  const { data: gsoUsers = [], isLoading: usersLoading, refetch: refetchUsers } = useQuery({
-    queryKey: ['gso-users'],
+  // All users query (Students, Faculty, GSO Staff, Admins)
+  const { data: allUsers = [], isLoading: usersLoading, refetch: refetchUsers } = useQuery<UserAccount[]>({
+    queryKey: ['all-users'],
     queryFn: async () => {
       const response = await fetch('/api/admin/users', { credentials: 'include' })
       if (!response.ok) return []
@@ -157,6 +180,10 @@ export function AdminDashboard() {
     },
     enabled: !!session?.user && session.user.role === 'ADMIN'
   })
+
+  const filteredUsers = userRoleFilter === 'ALL'
+    ? allUsers
+    : allUsers.filter((u) => u.role === userRoleFilter)
 
   const createUserMutation = useMutation({
     mutationFn: async (data: typeof newUser) => {
@@ -193,6 +220,24 @@ export function AdminDashboard() {
     onSuccess: () => {
       refetchUsers()
       toast({ title: 'Success', description: 'Account deactivated' })
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+    }
+  })
+
+  const reactivateUserMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const response = await fetch(`/api/admin/users?id=${userId}`, {
+        method: 'PATCH',
+        credentials: 'include'
+      })
+      if (!response.ok) throw new Error('Failed to reactivate')
+      return response.json()
+    },
+    onSuccess: () => {
+      refetchUsers()
+      toast({ title: 'Success', description: 'Account reactivated' })
     },
     onError: (error: Error) => {
       toast({ title: 'Error', description: error.message, variant: 'destructive' })
@@ -252,7 +297,7 @@ export function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-7">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="reports">Reports</TabsTrigger>
             <TabsTrigger value="departments">Departments</TabsTrigger>
@@ -263,6 +308,10 @@ export function AdminDashboard() {
             <TabsTrigger value="personnel">
               <UserCog className="w-4 h-4 mr-1 sm:mr-0" />
               <span className="hidden sm:inline">Personnel</span>
+            </TabsTrigger>
+            <TabsTrigger value="audit">
+              <History className="w-4 h-4 mr-1 sm:mr-0" />
+              <span className="hidden sm:inline">Audit Log</span>
             </TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
@@ -324,56 +373,13 @@ export function AdminDashboard() {
             </div>
 
             {/* Charts */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Reports by Department</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    {stats?.reportsByDepartment?.map((dept: { department: string; count: number }) => (
-                      <div key={dept.department} className="flex justify-between items-center">
-                        <span className="text-sm">{dept.department}</span>
-                        <Badge variant="secondary">{dept.count}</Badge>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Reports by Status</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    {Object.entries(stats?.reportsByStatus || {}).map(([status, count]) => (
-                      <div key={status} className="flex justify-between items-center">
-                        <span className="text-sm">{status.replace(/_/g, ' ')}</span>
-                        <Badge variant="secondary">{count as number}</Badge>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Reports by Category */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Reports by Category</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                  {Object.entries(stats?.reportsByCategory || {}).map(([category, count]) => (
-                    <div key={category} className="flex justify-between items-center p-2 bg-muted rounded">
-                      <span className="text-sm">{category}</span>
-                      <Badge>{count as number}</Badge>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+            {stats ? (
+              <AnalyticsCharts statistics={stats} showStatTiles={false} />
+            ) : (
+              <div className="flex justify-center py-12">
+                <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+              </div>
+            )}
           </TabsContent>
 
           {/* Reports Tab */}
@@ -531,11 +537,24 @@ export function AdminDashboard() {
           <TabsContent value="users" className="space-y-4">
             <Card>
               <CardHeader>
-                <div className="flex justify-between items-center">
+                <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
                   <div>
-                    <CardTitle>GSO Personnel Accounts</CardTitle>
-                    <CardDescription>Manage GSO staff and admin accounts</CardDescription>
+                    <CardTitle>User Accounts</CardTitle>
+                    <CardDescription>View and manage students, faculty, GSO staff, and admin accounts</CardDescription>
                   </div>
+                  <div className="flex gap-2">
+                    <Select value={userRoleFilter} onValueChange={(v) => setUserRoleFilter(v as typeof userRoleFilter)}>
+                      <SelectTrigger className="w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ALL">All Roles</SelectItem>
+                        <SelectItem value="STUDENT">Students</SelectItem>
+                        <SelectItem value="FACULTY">Faculty</SelectItem>
+                        <SelectItem value="GSO_STAFF">GSO Personnel</SelectItem>
+                        <SelectItem value="ADMIN">GSO Admin</SelectItem>
+                      </SelectContent>
+                    </Select>
                   <Dialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen}>
                     <DialogTrigger asChild>
                       <Button>
@@ -607,6 +626,7 @@ export function AdminDashboard() {
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
@@ -614,33 +634,53 @@ export function AdminDashboard() {
                   <div className="flex justify-center py-8">
                     <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                   </div>
-                ) : gsoUsers.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">No GSO accounts found.</div>
+                ) : filteredUsers.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">No accounts found.</div>
                 ) : (
                   <div className="space-y-3">
-                    {gsoUsers.map((user: { id: string; name: string; email: string; role: string; isActive: boolean; createdAt: string }) => (
+                    {filteredUsers.map((user) => (
                       <div key={user.id} className="flex items-center justify-between p-4 border rounded-lg">
                         <div>
                           <p className="font-semibold">{user.name}</p>
                           <p className="text-sm text-muted-foreground">{user.email}</p>
+                          {(user.studentId || user.employeeId || user.department?.name) && (
+                            <p className="text-xs text-muted-foreground">
+                              {[
+                                user.studentId && `Student ID: ${user.studentId}`,
+                                user.employeeId && `Employee ID: ${user.employeeId}`,
+                                user.department?.name
+                              ].filter(Boolean).join(' • ')}
+                            </p>
+                          )}
                           <div className="flex gap-2 mt-1">
                             <Badge variant={user.role === 'ADMIN' ? 'default' : 'secondary'}>
-                              {user.role === 'ADMIN' ? 'GSO Admin' : 'GSO Personnel'}
+                              {ROLE_LABELS[user.role]}
                             </Badge>
                             <Badge variant={user.isActive ? 'outline' : 'destructive'}>
                               {user.isActive ? 'Active' : 'Inactive'}
                             </Badge>
                           </div>
                         </div>
-                        {user.isActive && user.id !== session?.user?.id && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => deactivateUserMutation.mutate(user.id)}
-                            disabled={deactivateUserMutation.isPending}
-                          >
-                            Deactivate
-                          </Button>
+                        {user.id !== session?.user?.id && (
+                          user.isActive ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => deactivateUserMutation.mutate(user.id)}
+                              disabled={deactivateUserMutation.isPending}
+                            >
+                              Deactivate
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => reactivateUserMutation.mutate(user.id)}
+                              disabled={reactivateUserMutation.isPending}
+                            >
+                              Reactivate
+                            </Button>
+                          )
                         )}
                       </div>
                     ))}
@@ -653,6 +693,11 @@ export function AdminDashboard() {
           {/* Personnel Tab */}
           <TabsContent value="personnel" className="space-y-4">
             <PersonnelManagement />
+          </TabsContent>
+
+          {/* Audit Log Tab */}
+          <TabsContent value="audit" className="space-y-4">
+            <AuditLogPanel />
           </TabsContent>
 
           {/* Settings Tab */}
@@ -700,7 +745,7 @@ export function AdminDashboard() {
                     <Label>Test Accounts</Label>
                     <div className="text-sm text-muted-foreground space-y-1">
                       <p>Student: student1@cvsu.edu.ph / password123</p>
-                      <p>Faculty: faculty.ceit@cvsu.edu.ph / password123</p>
+                      <p>Faculty: faculty@cvsu.edu.ph / password123</p>
                       <p>GSO: gso@cvsu.edu.ph / password123</p>
                       <p>Admin: admin@cvsu.edu.ph / password123</p>
                     </div>

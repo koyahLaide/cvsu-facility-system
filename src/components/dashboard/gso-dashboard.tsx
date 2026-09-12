@@ -17,6 +17,7 @@ import {
 import { ReportCard } from '@/components/reports/report-card'
 import { ReportDetail } from '@/components/reports/report-detail'
 import { PersonnelManagement } from '@/components/personnel/personnel-management'
+import { AnalyticsCharts } from '@/components/dashboard/analytics-charts'
 import {
   FileText,
   Clock,
@@ -35,6 +36,7 @@ import {
 } from 'lucide-react'
 import { Priority } from '@prisma/client'
 import { ReportType } from '@/types/report'
+import { STATUS_META } from '@/lib/report-meta'
 
 export function GSODashboard() {
   const { data: session, status } = useSession()
@@ -120,22 +122,9 @@ export function GSODashboard() {
   }
 
   // Helper function to get status badge styles
-  const getStatusBadgeClass = (status: string): string => {
-    switch (status) {
-      case 'RESOLVED':
-        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-      case 'IN_PROGRESS':
-        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
-      case 'ACKNOWLEDGED':
-        return 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200'
-      case 'FORWARDED_TO_GSO':
-        return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200'
-      case 'UNDER_REVIEW':
-        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
-      default:
-        return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200'
-    }
-  }
+  const getStatusBadgeClass = (status: string): string =>
+    STATUS_META[status as keyof typeof STATUS_META]?.badgeClass ??
+    'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200'
 
   // Helper function to get priority badge styles
   const getPriorityBadgeClass = (priority: Priority): string => {
@@ -457,55 +446,13 @@ export function GSODashboard() {
 
           {/* Analytics Tab */}
           <TabsContent value="analytics" className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5" />
-                    Performance Metrics
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Avg Resolution Time</span>
-                    <span className="font-semibold">
-                      {stats?.avgResolutionTime ? `${Math.round(stats.avgResolutionTime / 24)} days` : 'N/A'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Reports This Week</span>
-                    <span className="font-semibold">{stats?.recentReports || 0}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Resolved This Month</span>
-                    <span className="font-semibold">{stats?.resolvedThisMonth || 0}</span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <BarChart3 className="w-5 h-5" />
-                    Reports by Category
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {stats?.reportsByCategory && Object.keys(stats.reportsByCategory).length > 0 ? (
-                    <div className="space-y-2">
-                      {Object.entries(stats.reportsByCategory).map(([category, count]) => (
-                        <div key={category} className="flex justify-between items-center">
-                          <span className="text-sm">{category}</span>
-                          <Badge variant="secondary">{count as number}</Badge>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">No data available</p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
+            {stats ? (
+              <AnalyticsCharts statistics={stats} />
+            ) : (
+              <div className="flex justify-center py-12">
+                <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+              </div>
+            )}
 
             {/* Transaction History */}
             <Card>
