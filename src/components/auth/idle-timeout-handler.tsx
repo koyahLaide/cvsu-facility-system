@@ -26,6 +26,39 @@ const DEBUG_WARNING_DURATION_MS = 5 * 1000
 
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'] as const
 
+// Persisted per-tab so a mobile browser backgrounding/discarding this tab
+// (home button, switching apps) and silently reloading it later doesn't
+// reset the idle clock to "now" on remount - the real last-activity time
+// survives in sessionStorage.
+const LAST_ACTIVITY_STORAGE_KEY = 'idle-timeout:last-activity'
+const PERSIST_THROTTLE_MS = 5 * 1000
+
+function readStoredActivity(): number | null {
+  try {
+    const raw = window.sessionStorage.getItem(LAST_ACTIVITY_STORAGE_KEY)
+    const parsed = raw ? Number(raw) : NaN
+    return Number.isFinite(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function writeStoredActivity(value: number) {
+  try {
+    window.sessionStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(value))
+  } catch {
+    // Ignore (private browsing, storage disabled, etc).
+  }
+}
+
+function clearStoredActivity() {
+  try {
+    window.sessionStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY)
+  } catch {
+    // Ignore.
+  }
+}
+
 /**
  * Mounted app-wide. Watches for user activity while signed in. After
  * IDLE_TIMEOUT_MS of inactivity it shows a warning dialog; if the user
@@ -33,10 +66,17 @@ const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scr
  * signed out. While the warning is up, only the "Stay signed in" button
  * counts as activity — ambient mouse/keyboard input is ignored so the
  * dialog reflects an explicit confirmation, not a stray movement.
+ *
+ * Last-activity time is mirrored to sessionStorage and re-checked on
+ * visibilitychange, so backgrounding the tab on mobile (home button, app
+ * switch) still leads to a sign-out once you return - even if the browser
+ * silently discarded/reloaded the tab while hidden, or throttled the
+ * interval so it never fired while backgrounded.
  */
 export function IdleTimeoutHandler() {
   const { status } = useSession()
   const lastActivityRef = useRef(Date.now())
+  const lastPersistRef = useRef(0)
   const warningActiveRef = useRef(false)
   const [showWarning, setShowWarning] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(0)
@@ -51,7 +91,12 @@ export function IdleTimeoutHandler() {
   const warningDuration = isDebug ? DEBUG_WARNING_DURATION_MS : WARNING_DURATION_MS
 
   const resetActivity = useCallback(() => {
-    lastActivityRef.current = Date.now()
+    const now = Date.now()
+    lastActivityRef.current = now
+    if (now - lastPersistRef.current >= PERSIST_THROTTLE_MS) {
+      lastPersistRef.current = now
+      writeStoredActivity(now)
+    }
   }, [])
 
   const stayLoggedIn = useCallback(() => {
@@ -61,9 +106,14 @@ export function IdleTimeoutHandler() {
   }, [resetActivity])
 
   useEffect(() => {
-    if (status !== 'authenticated') return
+    if (status !== 'authenticated') {
+      clearStoredActivity()
+      return
+    }
 
-    lastActivityRef.current = Date.now()
+    const stored = readStoredActivity()
+    lastActivityRef.current = stored ?? Date.now()
+    lastPersistRef.current = Date.now()
     warningActiveRef.current = false
     setShowWarning(false)
 
@@ -71,15 +121,12 @@ export function IdleTimeoutHandler() {
       if (!warningActiveRef.current) resetActivity()
     }
 
-    ACTIVITY_EVENTS.forEach((event) =>
-      window.addEventListener(event, handleActivity, { passive: true })
-    )
-
-    const interval = setInterval(() => {
+    const checkIdle = () => {
       const elapsed = Date.now() - lastActivityRef.current
       const totalTimeout = idleTimeout + warningDuration
 
       if (elapsed >= totalTimeout) {
+        clearStoredActivity()
         signOut({ callbackUrl: '/' })
         return
       }
@@ -89,10 +136,25 @@ export function IdleTimeoutHandler() {
         setShowWarning(true)
         setSecondsLeft(Math.max(0, Math.ceil((totalTimeout - elapsed) / 1000)))
       }
-    }, 1000)
+    }
+
+    // Re-check immediately on regaining visibility instead of waiting for
+    // the next interval tick - mobile browsers can suspend or heavily
+    // throttle setInterval while a tab is backgrounded.
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') checkIdle()
+    }
+
+    ACTIVITY_EVENTS.forEach((event) =>
+      window.addEventListener(event, handleActivity, { passive: true })
+    )
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    const interval = setInterval(checkIdle, 1000)
 
     return () => {
       ACTIVITY_EVENTS.forEach((event) => window.removeEventListener(event, handleActivity))
+      document.removeEventListener('visibilitychange', handleVisibility)
       clearInterval(interval)
     }
   }, [status, resetActivity, idleTimeout, warningDuration])

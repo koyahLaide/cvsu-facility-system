@@ -297,23 +297,35 @@ export function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-7">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="reports">Reports</TabsTrigger>
-            <TabsTrigger value="departments">Departments</TabsTrigger>
-            <TabsTrigger value="users">
-              <Users className="w-4 h-4 mr-1" />
-              Users
+          <TabsList className="flex w-full justify-start overflow-x-auto sm:grid sm:grid-cols-7">
+            <TabsTrigger value="overview" className="flex-none sm:flex-1">
+              <BarChart3 className="w-4 h-4 sm:mr-1" />
+              <span className="hidden sm:inline">Overview</span>
             </TabsTrigger>
-            <TabsTrigger value="personnel">
-              <UserCog className="w-4 h-4 mr-1 sm:mr-0" />
+            <TabsTrigger value="reports" className="flex-none sm:flex-1">
+              <FileText className="w-4 h-4 sm:mr-1" />
+              <span className="hidden sm:inline">Reports</span>
+            </TabsTrigger>
+            <TabsTrigger value="departments" className="flex-none sm:flex-1">
+              <Building2 className="w-4 h-4 sm:mr-1" />
+              <span className="hidden sm:inline">Departments</span>
+            </TabsTrigger>
+            <TabsTrigger value="users" className="flex-none sm:flex-1">
+              <Users className="w-4 h-4 sm:mr-1" />
+              <span className="hidden sm:inline">Users</span>
+            </TabsTrigger>
+            <TabsTrigger value="personnel" className="flex-none sm:flex-1">
+              <UserCog className="w-4 h-4 sm:mr-1" />
               <span className="hidden sm:inline">Personnel</span>
             </TabsTrigger>
-            <TabsTrigger value="audit">
-              <History className="w-4 h-4 mr-1 sm:mr-0" />
+            <TabsTrigger value="audit" className="flex-none sm:flex-1">
+              <History className="w-4 h-4 sm:mr-1" />
               <span className="hidden sm:inline">Audit Log</span>
             </TabsTrigger>
-            <TabsTrigger value="settings">Settings</TabsTrigger>
+            <TabsTrigger value="settings" className="flex-none sm:flex-1">
+              <Settings className="w-4 h-4 sm:mr-1" />
+              <span className="hidden sm:inline">Settings</span>
+            </TabsTrigger>
           </TabsList>
 
           {/* Overview Tab */}
