@@ -111,7 +111,7 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
 
   if (success) {
     return (
-      <Card className="w-full max-w-md mx-auto">
+      <Card className="w-full gap-4 rounded-none border-0 bg-transparent py-4 shadow-none">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl font-bold text-green-600">Registration Successful!</CardTitle>
           <CardDescription>
@@ -123,9 +123,9 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
   }
 
   return (
-    <Card className="w-full max-w-md mx-auto">
-      <CardHeader>
-        <CardTitle className="text-2xl font-bold">Create account</CardTitle>
+    <Card className="w-full gap-4 rounded-none border-0 bg-transparent py-4 shadow-none">
+      <CardHeader className="text-center">
+        <CardTitle className="text-xl font-bold">Create account</CardTitle>
         <CardDescription>
           Register to submit facility maintenance requests
         </CardDescription>
@@ -291,7 +291,11 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
             )}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isLoading || isLoadingDepartments}>
+          <Button
+            type="submit"
+            className="h-10 w-full rounded-md bg-green-800 text-sm font-semibold text-white hover:bg-green-900"
+            disabled={isLoading || isLoadingDepartments}
+          >
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Create Account
           </Button>

@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Loader2, Eye, EyeOff } from 'lucide-react'
+import { Loader2, Eye, EyeOff, Mail, Lock } from 'lucide-react'
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -91,11 +91,11 @@ export function LoginForm({ onToggleForm }: LoginFormProps) {
   }
 
   return (
-    <Card className="w-full max-w-md mx-auto">
-      <CardHeader>
-        <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
+    <Card className="w-full gap-4 rounded-none border-0 bg-transparent py-4 shadow-none">
+      <CardHeader className="text-center">
+        <CardTitle className="text-xl font-bold">Welcome back</CardTitle>
         <CardDescription>
-          Sign in to submit and track facility maintenance requests
+          Submit and track facility maintenance requests
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -108,13 +108,17 @@ export function LoginForm({ onToggleForm }: LoginFormProps) {
           
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="your.email@cvsu.edu.ph"
-              {...register('email')}
-              disabled={isLoading}
-            />
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="email"
+                type="email"
+                placeholder="your.email@cvsu.edu.ph"
+                className="h-10 pl-9"
+                {...register('email')}
+                disabled={isLoading}
+              />
+            </div>
             {errors.email && (
               <p className="text-sm text-destructive">{errors.email.message}</p>
             )}
@@ -123,11 +127,12 @@ export function LoginForm({ onToggleForm }: LoginFormProps) {
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
             <div className="relative">
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="password"
                 type={showPassword ? 'text' : 'password'}
                 placeholder="••••••••"
-                className="pr-10"
+                className="h-10 pl-9 pr-10"
                 {...register('password')}
                 disabled={isLoading}
               />
@@ -146,9 +151,13 @@ export function LoginForm({ onToggleForm }: LoginFormProps) {
             )}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isLoading}>
+          <Button
+            type="submit"
+            className="h-10 w-full rounded-md bg-green-800 text-sm font-semibold text-white hover:bg-green-900"
+            disabled={isLoading}
+          >
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Sign In
+            Log in
           </Button>
 
           <div className="text-center text-sm">

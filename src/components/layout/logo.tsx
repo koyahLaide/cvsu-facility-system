@@ -1,6 +1,9 @@
-// Single source for the CvSU mark. `/public/logo.svg` is a placeholder —
-// once the official seal is available, replace that file (same path/aspect
-// ratio) and every usage below updates automatically, no code changes needed.
+import { BrandLogo } from './brand-logo'
+
+// Single source for the CvSU mark. Drop the official seal at
+// `public/cvsu-logo.png` (transparent PNG, roughly square) and every usage
+// updates automatically; until then it falls back to the placeholder
+// `public/logo.svg`.
 interface LogoProps {
   size?: number
   className?: string
@@ -8,13 +11,12 @@ interface LogoProps {
 
 export function Logo({ size = 32, className }: LogoProps) {
   return (
-    <img
-      src="/logo.svg"
+    <BrandLogo
+      sources={['/cvsu-logo.png', '/logo.svg']}
       alt="CvSU Facility Services"
-      width={size}
-      height={size}
+      fallbackLabel="Cv"
+      size={size}
       className={className}
-      style={{ width: size, height: size }}
     />
   )
 }
