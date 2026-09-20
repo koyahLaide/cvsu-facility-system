@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { fetchAllReports } from '@/lib/fetch-all-reports'
 import { useSession } from 'next-auth/react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -94,12 +95,7 @@ export function AdminDashboard() {
   // Fetch all reports
   const { data: reports = [], isLoading } = useQuery<ReportType[]>({
     queryKey: ['reports'],
-    queryFn: async () => {
-      const response = await fetch('/api/reports', { credentials: 'include' })
-      if (!response.ok) return []
-      const data = await response.json()
-      return data.reports || []
-    },
+    queryFn: () => fetchAllReports().catch(() => []),
     enabled: !!session?.user
   })
 

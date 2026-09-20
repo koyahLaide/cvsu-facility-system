@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { fetchAllReports } from '@/lib/fetch-all-reports'
 import { useSession } from 'next-auth/react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -22,12 +23,7 @@ export function FacultyDashboard() {
   // Fetch department reports
   const { data: reports = [], isLoading } = useQuery({
     queryKey: ['reports'],
-    queryFn: async () => {
-      const response = await fetch('/api/reports', { credentials: 'include' })
-      if (!response.ok) throw new Error('Failed to fetch reports')
-      const data = await response.json()
-      return data.reports || []
-    }
+    queryFn: fetchAllReports
   })
 
   // Fetch statistics

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { fetchAllReports } from '@/lib/fetch-all-reports'
 import { useSession } from 'next-auth/react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -49,12 +50,7 @@ export function GSODashboard() {
   // Fetch all reports
   const { data: reports = [], isLoading, error } = useQuery({
     queryKey: ['reports'],
-    queryFn: async () => {
-      const response = await fetch('/api/reports', { credentials: 'include' })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`)
-      return data.reports || []
-    },
+    queryFn: fetchAllReports,
     enabled: !!session?.user,
     retry: 1
   })
