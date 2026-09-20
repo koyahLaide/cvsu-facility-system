@@ -198,18 +198,18 @@ export function GSODashboard() {
 
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="queue">
+          <TabsList className="flex w-full overflow-x-auto">
+            <TabsTrigger value="overview" className="flex-1">Overview</TabsTrigger>
+            <TabsTrigger value="queue" className="flex-1">
               Queue
               {newReports.length > 0 && (
-                <Badge variant="destructive" className="ml-2">{newReports.length}</Badge>
+                <Badge variant="destructive" className="ml-1 sm:ml-2">{newReports.length}</Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="active">Active</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-            <TabsTrigger value="personnel">
-              <UserCog className="w-4 h-4 mr-1 sm:mr-0" />
+            <TabsTrigger value="active" className="flex-1">Active</TabsTrigger>
+            <TabsTrigger value="analytics" className="flex-1">Analytics</TabsTrigger>
+            <TabsTrigger value="personnel" aria-label="Personnel" className="flex-1 min-w-10">
+              <UserCog className="w-4 h-4" />
               <span className="hidden sm:inline">Personnel</span>
             </TabsTrigger>
           </TabsList>

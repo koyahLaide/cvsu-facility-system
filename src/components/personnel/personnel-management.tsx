@@ -327,12 +327,12 @@ export function PersonnelManagement() {
       </div>
 
       <Tabs defaultValue="list" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="list">
+        <TabsList className="w-full sm:w-fit">
+          <TabsTrigger value="list" className="flex-1 sm:flex-none">
             <List className="w-4 h-4 mr-2" />
             List
           </TabsTrigger>
-          <TabsTrigger value="schedule">
+          <TabsTrigger value="schedule" className="flex-1 sm:flex-none">
             <CalendarDays className="w-4 h-4 mr-2" />
             Schedule
           </TabsTrigger>

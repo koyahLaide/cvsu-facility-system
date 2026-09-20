@@ -79,16 +79,16 @@ export function FacultyDashboard() {
 
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="new">
+          <TabsList className="flex w-full overflow-x-auto">
+            <TabsTrigger value="overview" className="flex-1">Overview</TabsTrigger>
+            <TabsTrigger value="new" className="flex-1">
               New
               {newReports.length > 0 && (
-                <Badge variant="destructive" className="ml-2">{newReports.length}</Badge>
+                <Badge variant="destructive" className="ml-1 sm:ml-2">{newReports.length}</Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="pending">Pending</TabsTrigger>
-            <TabsTrigger value="forwarded">Forwarded</TabsTrigger>
+            <TabsTrigger value="pending" className="flex-1">Pending</TabsTrigger>
+            <TabsTrigger value="forwarded" className="flex-1">Forwarded</TabsTrigger>
           </TabsList>
 
           {/* Overview Tab */}

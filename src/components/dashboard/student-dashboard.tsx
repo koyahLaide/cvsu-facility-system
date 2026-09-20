@@ -104,10 +104,10 @@ export function StudentDashboard() {
           </div>
         ) : (
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="reports">My Reports</TabsTrigger>
-              <TabsTrigger value="track">Track</TabsTrigger>
+            <TabsList className="flex w-full overflow-x-auto">
+              <TabsTrigger value="overview" className="flex-1">Overview</TabsTrigger>
+              <TabsTrigger value="reports" className="flex-1">My Reports</TabsTrigger>
+              <TabsTrigger value="track" className="flex-1">Track</TabsTrigger>
             </TabsList>
 
             {/* Overview Tab */}

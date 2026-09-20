@@ -297,34 +297,34 @@ export function AdminDashboard() {
 
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="flex w-full justify-start overflow-x-auto sm:grid sm:grid-cols-7">
-            <TabsTrigger value="overview" className="flex-none sm:flex-1">
-              <BarChart3 className="w-4 h-4 sm:mr-1" />
-              <span className="hidden sm:inline">Overview</span>
+          <TabsList className="flex w-full overflow-x-auto">
+            <TabsTrigger value="overview" aria-label="Overview" className="flex-1 min-w-10">
+              <BarChart3 className="w-4 h-4 lg:mr-1" />
+              <span className="hidden lg:inline">Overview</span>
             </TabsTrigger>
-            <TabsTrigger value="reports" className="flex-none sm:flex-1">
-              <FileText className="w-4 h-4 sm:mr-1" />
-              <span className="hidden sm:inline">Reports</span>
+            <TabsTrigger value="reports" aria-label="Reports" className="flex-1 min-w-10">
+              <FileText className="w-4 h-4 lg:mr-1" />
+              <span className="hidden lg:inline">Reports</span>
             </TabsTrigger>
-            <TabsTrigger value="departments" className="flex-none sm:flex-1">
-              <Building2 className="w-4 h-4 sm:mr-1" />
-              <span className="hidden sm:inline">Departments</span>
+            <TabsTrigger value="departments" aria-label="Departments" className="flex-1 min-w-10">
+              <Building2 className="w-4 h-4 lg:mr-1" />
+              <span className="hidden lg:inline">Departments</span>
             </TabsTrigger>
-            <TabsTrigger value="users" className="flex-none sm:flex-1">
-              <Users className="w-4 h-4 sm:mr-1" />
-              <span className="hidden sm:inline">Users</span>
+            <TabsTrigger value="users" aria-label="Users" className="flex-1 min-w-10">
+              <Users className="w-4 h-4 lg:mr-1" />
+              <span className="hidden lg:inline">Users</span>
             </TabsTrigger>
-            <TabsTrigger value="personnel" className="flex-none sm:flex-1">
-              <UserCog className="w-4 h-4 sm:mr-1" />
-              <span className="hidden sm:inline">Personnel</span>
+            <TabsTrigger value="personnel" aria-label="Personnel" className="flex-1 min-w-10">
+              <UserCog className="w-4 h-4 lg:mr-1" />
+              <span className="hidden lg:inline">Personnel</span>
             </TabsTrigger>
-            <TabsTrigger value="audit" className="flex-none sm:flex-1">
-              <History className="w-4 h-4 sm:mr-1" />
-              <span className="hidden sm:inline">Audit Log</span>
+            <TabsTrigger value="audit" aria-label="Audit Log" className="flex-1 min-w-10">
+              <History className="w-4 h-4 lg:mr-1" />
+              <span className="hidden lg:inline">Audit Log</span>
             </TabsTrigger>
-            <TabsTrigger value="settings" className="flex-none sm:flex-1">
-              <Settings className="w-4 h-4 sm:mr-1" />
-              <span className="hidden sm:inline">Settings</span>
+            <TabsTrigger value="settings" aria-label="Settings" className="flex-1 min-w-10">
+              <Settings className="w-4 h-4 lg:mr-1" />
+              <span className="hidden lg:inline">Settings</span>
             </TabsTrigger>
           </TabsList>
 
