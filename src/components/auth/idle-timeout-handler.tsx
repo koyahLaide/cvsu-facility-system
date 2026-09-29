@@ -115,7 +115,6 @@ export function IdleTimeoutHandler() {
     lastActivityRef.current = stored ?? Date.now()
     lastPersistRef.current = Date.now()
     warningActiveRef.current = false
-    setShowWarning(false)
 
     const handleActivity = () => {
       if (!warningActiveRef.current) resetActivity()
@@ -156,6 +155,10 @@ export function IdleTimeoutHandler() {
       ACTIVITY_EVENTS.forEach((event) => window.removeEventListener(event, handleActivity))
       document.removeEventListener('visibilitychange', handleVisibility)
       clearInterval(interval)
+      // Hide any open warning when the session changes (e.g. sign-out),
+      // so it never carries over into the next session.
+      warningActiveRef.current = false
+      setShowWarning(false)
     }
   }, [status, resetActivity, idleTimeout, warningDuration])
 
