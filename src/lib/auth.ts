@@ -3,6 +3,32 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import { prisma } from './db'
 import bcrypt from 'bcryptjs'
 
+const isProduction = process.env.NODE_ENV === 'production'
+
+// Session-cookie flags: cookies must be Secure in production (HTTPS) so they
+// are never sent over plaintext HTTP; localhost dev has no HTTPS, so plain
+// cookies are required there.
+const cookieSecure = isProduction
+
+// NextAuth needs a secret to sign JWTs. A missing secret in production used to
+// fall back to a string committed to the repo — anyone with the source could
+// forge admin sessions. Fail fast in production instead.
+function resolveSecret(): string {
+  const secret = process.env.NEXTAUTH_SECRET
+  if (secret) return secret
+  if (isProduction) {
+    throw new Error(
+      'NEXTAUTH_SECRET is not set. Refusing to start in production without it — ' +
+        'generate one with `openssl rand -base64 32` and add it to the environment.'
+    )
+  }
+  console.warn(
+    '[auth] NEXTAUTH_SECRET is not set — using an insecure development-only fallback. ' +
+      'Never deploy without setting NEXTAUTH_SECRET.'
+  )
+  return 'cvsu-facility-services-dev-only-secret'
+}
+
 declare module 'next-auth' {
   interface Session {
     user: {
@@ -89,7 +115,7 @@ export const authOptions: NextAuthOptions = {
     strategy: 'jwt',
     maxAge: 30 * 24 * 60 * 60 // 30 days
   },
-  secret: process.env.NEXTAUTH_SECRET || 'cvsu-facility-services-secret-key-2026',
+  secret: resolveSecret(),
   cookies: {
     sessionToken: {
       name: `next-auth.session-token`,
@@ -97,7 +123,7 @@ export const authOptions: NextAuthOptions = {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
-        secure: false, // Set to true in production with HTTPS
+        secure: cookieSecure,
         // Ensure cookie works in various environments
         domain: undefined // Let browser determine domain
       }
@@ -108,7 +134,7 @@ export const authOptions: NextAuthOptions = {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
-        secure: false
+        secure: cookieSecure
       }
     },
     csrfToken: {
@@ -117,9 +143,9 @@ export const authOptions: NextAuthOptions = {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
-        secure: false
+        secure: cookieSecure
       }
     }
   },
-  debug: false
+  debug: process.env.NEXTAUTH_DEBUG === '1'
 }

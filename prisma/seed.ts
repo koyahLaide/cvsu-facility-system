@@ -147,18 +147,6 @@ async function main() {
   })
   console.log('Created:', coe.code)
 
-  const cot = await prisma.department.upsert({
-    where: { code: 'COT' },
-    update: {},
-    create: {
-      name: 'College of Technology',
-      code: 'COT',
-      description: 'College of Technology',
-      location: 'COT Building'
-    }
-  })
-  console.log('Created:', cot.code)
-
   const gso = await prisma.department.upsert({
     where: { code: 'GSO' },
     update: {},
@@ -356,7 +344,7 @@ async function main() {
   } else {
     console.log('\nGenerating dummy reports...')
 
-    const departments = [ceit, cas, cba, coe, cot, gso, con, caf]
+    const departments = [ceit, cas, cba, coe, gso, con, caf]
     const gsoStaffIds = [gsoStaff1.id, gsoStaff2.id]
     const reporterPool: { id: string; departmentId: string }[] = [
       { id: student1.id, departmentId: ceit.id },

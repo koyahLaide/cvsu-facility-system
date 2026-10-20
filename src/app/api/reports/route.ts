@@ -186,8 +186,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let report: any = null
+    let report: Awaited<ReturnType<typeof prisma.report.create>> | null = null
     let attempts = 0
     const maxAttempts = 5
 

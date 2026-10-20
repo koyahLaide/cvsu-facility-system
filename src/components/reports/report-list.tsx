@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ReportCard } from './report-card'
 import { ReportDetail } from './report-detail'
 import { Button } from '@/components/ui/button'
@@ -60,12 +61,8 @@ export function ReportList({
   filters: externalFilters = {},
   showFilters = true,
 }: ReportListProps) {
-  const [reports, setReports] = useState<Report[]>([])
-  const [isLoading, setIsLoading] = useState(true)
   const [selectedReport, setSelectedReport] = useState<Report | null>(null)
   const [page, setPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(1)
-  const [total, setTotal] = useState(0)
 
   // Filter states
   const [search, setSearch] = useState('')
@@ -75,10 +72,16 @@ export function ReportList({
   const [priorityFilter, setPriorityFilter] = useState<string>('all')
 
   const externalFiltersKey = JSON.stringify(externalFilters)
+  const queryClient = useQueryClient()
 
-  const fetchReports = useCallback(async () => {
-    setIsLoading(true)
-    try {
+  // Data fetching via TanStack Query (the project standard) — parent
+  // components already refresh lists with invalidateQueries({ queryKey: ['reports'] }).
+  const { data, isPending } = useQuery({
+    queryKey: [
+      'reports', fetchUrl, page, debouncedSearch,
+      statusFilter, categoryFilter, priorityFilter, externalFiltersKey
+    ],
+    queryFn: async (): Promise<PaginatedResponse> => {
       const params = new URLSearchParams({
         page: page.toString(),
         limit: '10',
@@ -94,27 +97,21 @@ export function ReportList({
       })
 
       if (!response.ok) {
-        setReports([])
-        setTotal(0)
-        setTotalPages(1)
-        return
+        return {
+          reports: [],
+          pagination: { page: 1, limit: 10, total: 0, totalPages: 1 }
+        }
       }
 
-      const data: PaginatedResponse = await response.json()
-      setReports(data.reports || [])
-      setTotalPages(data.pagination?.totalPages || 1)
-      setTotal(data.pagination?.total || 0)
-    } catch (error) {
-      console.error('Error fetching reports:', error)
-    } finally {
-      setIsLoading(false)
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearch, statusFilter, categoryFilter, priorityFilter, fetchUrl, externalFiltersKey])
+      return response.json()
+    },
+    placeholderData: keepPreviousData
+  })
 
-  useEffect(() => {
-    fetchReports()
-  }, [fetchReports])
+  const reports = data?.reports ?? []
+  const totalPages = data?.pagination?.totalPages ?? 1
+  const total = data?.pagination?.total ?? 0
+  const isLoading = isPending
 
   // Debounce search and reset to page 1
   useEffect(() => {
@@ -133,7 +130,7 @@ export function ReportList({
         onOpenChange={(open) => {
           if (!open) {
             setSelectedReport(null)
-            fetchReports()
+            queryClient.invalidateQueries({ queryKey: ['reports'] })
           }
         }}
       />

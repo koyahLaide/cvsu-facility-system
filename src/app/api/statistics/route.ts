@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isFaculty, isGSOOrAdmin, isStudent } from '@/lib/permissions'
 
 export async function GET() {
   try {
@@ -9,6 +10,30 @@ export async function GET() {
     if (!session?.user.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+
+    const role = session.user.role
+
+    // Students and faculty get only their own scoped count — and return
+    // before any org-wide query runs. Previously every role paid for the
+    // full stats build (groupBys, trend fetch, all resolved reports loaded
+    // into memory) and then threw it away on this early return.
+    if (isStudent(role)) {
+      const userReports = await prisma.report.count({
+        where: { reporterId: session.user.id }
+      })
+      return NextResponse.json({ userReports })
+    }
+    if (isFaculty(role)) {
+      const departmentReports = await prisma.report.count({
+        where: { departmentId: session.user.departmentId ?? '' }
+      })
+      return NextResponse.json({ departmentReports })
+    }
+    if (!isGSOOrAdmin(role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    // --- GSO / ADMIN: full analytics ---
 
     // Total reports
     const totalReports = await prisma.report.count()
@@ -57,124 +82,79 @@ export async function GET() {
       }
     })
 
-    // Average resolution time (for resolved reports)
-    const resolvedReports = await prisma.report.findMany({
-      where: {
-        status: 'RESOLVED',
-        resolvedAt: { not: null }
-      },
-      select: {
-        createdAt: true,
-        resolvedAt: true
-      }
+    // Average resolution time — computed by Postgres (AVG of the
+    // resolvedAt-createdAt interval) instead of loading every resolved
+    // report into Node and reducing in JS.
+    const avgRows = await prisma.$queryRaw<{ avg_hours: number | null }[]>`
+      SELECT ROUND(AVG(EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")) / 3600))::int AS avg_hours
+      FROM "Report"
+      WHERE "status" = 'RESOLVED' AND "resolvedAt" IS NOT NULL
+    `
+    const avgResolutionTime = avgRows[0]?.avg_hours ?? 0
+
+    // --- Time-series data for the Analytics Dashboard charts ---
+    // Aggregated in JS from one bounded findMany rather than per-bucket raw
+    // SQL, since report volume is modest and this keeps it portable.
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+    const twelveMonthsAgo = new Date()
+    twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 11)
+    twelveMonthsAgo.setDate(1)
+    twelveMonthsAgo.setHours(0, 0, 0, 0)
+
+    const trendReports = await prisma.report.findMany({
+      where: { createdAt: { gte: twelveMonthsAgo } },
+      select: { createdAt: true, status: true }
     })
 
-    let avgResolutionTime = 0
-    if (resolvedReports.length > 0) {
-      const totalHours = resolvedReports.reduce((acc, report) => {
-        if (report.resolvedAt) {
-          const hours =
-            (report.resolvedAt.getTime() - report.createdAt.getTime()) /
-            (1000 * 60 * 60)
-          return acc + hours
-        }
-        return acc
-      }, 0)
-      avgResolutionTime = Math.round(totalHours / resolvedReports.length)
+    // Daily volume — last 30 days, zero-filled.
+    const dailyMap = new Map<string, number>()
+    const thirtyDaysAgo = new Date()
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29)
+    thirtyDaysAgo.setHours(0, 0, 0, 0)
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(thirtyDaysAgo)
+      d.setDate(d.getDate() + i)
+      dailyMap.set(d.toISOString().slice(0, 10), 0)
     }
-
-    // --- Time-series data for the Analytics Dashboard charts (GSO/Admin only) ---
-    // Aggregated in JS from one bounded findMany rather than per-bucket raw SQL,
-    // since report volume is modest and this keeps it portable across DBs.
-    let dailyVolume: { date: string; count: number }[] = []
-    let monthlyVolume: { month: string; count: number; resolved: number }[] = []
-    let biMonthlyVolume: { period: string; count: number; resolved: number }[] = []
-
-    if (session.user.role === 'GSO_STAFF' || session.user.role === 'ADMIN') {
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-      const twelveMonthsAgo = new Date()
-      twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 11)
-      twelveMonthsAgo.setDate(1)
-      twelveMonthsAgo.setHours(0, 0, 0, 0)
-
-      const trendReports = await prisma.report.findMany({
-        where: { createdAt: { gte: twelveMonthsAgo } },
-        select: { createdAt: true, status: true }
-      })
-
-      // Daily volume — last 30 days, zero-filled.
-      const dailyMap = new Map<string, number>()
-      const thirtyDaysAgo = new Date()
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29)
-      thirtyDaysAgo.setHours(0, 0, 0, 0)
-      for (let i = 0; i < 30; i++) {
-        const d = new Date(thirtyDaysAgo)
-        d.setDate(d.getDate() + i)
-        dailyMap.set(d.toISOString().slice(0, 10), 0)
-      }
-      for (const r of trendReports) {
-        const key = r.createdAt.toISOString().slice(0, 10)
-        if (dailyMap.has(key)) dailyMap.set(key, (dailyMap.get(key) ?? 0) + 1)
-      }
-      dailyVolume = Array.from(dailyMap.entries()).map(([date, count]) => ({ date, count }))
-
-      // 12 zero-filled monthly buckets, used both for the monthly chart
-      // (last 6) and paired up into bi-monthly buckets (all 12 -> 6 pairs).
-      const monthBuckets: { key: string; label: string; count: number; resolved: number }[] = []
-      for (let i = 0; i < 12; i++) {
-        const d = new Date(twelveMonthsAgo)
-        d.setMonth(d.getMonth() + i)
-        monthBuckets.push({
-          key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
-          label: `${monthNames[d.getMonth()]} ${d.getFullYear()}`,
-          count: 0,
-          resolved: 0
-        })
-      }
-      const monthIndex = new Map(monthBuckets.map((b, i) => [b.key, i]))
-      for (const r of trendReports) {
-        const key = `${r.createdAt.getFullYear()}-${String(r.createdAt.getMonth() + 1).padStart(2, '0')}`
-        const idx = monthIndex.get(key)
-        if (idx === undefined) continue
-        monthBuckets[idx].count += 1
-        if (r.status === 'RESOLVED' || r.status === 'CLOSED') monthBuckets[idx].resolved += 1
-      }
-
-      monthlyVolume = monthBuckets.slice(-6).map((b) => ({ month: b.label, count: b.count, resolved: b.resolved }))
-
-      for (let i = 0; i < monthBuckets.length; i += 2) {
-        const [a, b] = [monthBuckets[i], monthBuckets[i + 1]]
-        biMonthlyVolume.push({
-          period: `${a.label.split(' ')[0]}–${b.label}`,
-          count: a.count + b.count,
-          resolved: a.resolved + b.resolved
-        })
-      }
+    for (const r of trendReports) {
+      const key = r.createdAt.toISOString().slice(0, 10)
+      if (dailyMap.has(key)) dailyMap.set(key, (dailyMap.get(key) ?? 0) + 1)
     }
+    const dailyVolume = Array.from(dailyMap.entries()).map(([date, count]) => ({ date, count }))
 
-    // Reports for faculty's department
-    let departmentReports = 0
-    if (session.user.role === 'FACULTY' && session.user.departmentId) {
-      departmentReports = await prisma.report.count({
-        where: { departmentId: session.user.departmentId }
+    // 12 zero-filled monthly buckets, used both for the monthly chart
+    // (last 6) and paired up into bi-monthly buckets (all 12 -> 6 pairs).
+    const monthBuckets: { key: string; label: string; count: number; resolved: number }[] = []
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(twelveMonthsAgo)
+      d.setMonth(d.getMonth() + i)
+      monthBuckets.push({
+        key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+        label: `${monthNames[d.getMonth()]} ${d.getFullYear()}`,
+        count: 0,
+        resolved: 0
       })
     }
+    const monthIndex = new Map(monthBuckets.map((b, i) => [b.key, i]))
+    for (const r of trendReports) {
+      const key = `${r.createdAt.getFullYear()}-${String(r.createdAt.getMonth() + 1).padStart(2, '0')}`
+      const idx = monthIndex.get(key)
+      if (idx === undefined) continue
+      monthBuckets[idx].count += 1
+      if (r.status === 'RESOLVED' || r.status === 'CLOSED') monthBuckets[idx].resolved += 1
+    }
 
-    // User's reports count (for students)
-    let userReports = 0
-    if (session.user.role === 'STUDENT') {
-      userReports = await prisma.report.count({
-        where: { reporterId: session.user.id }
+    const monthlyVolume = monthBuckets.slice(-6).map((b) => ({ month: b.label, count: b.count, resolved: b.resolved }))
+
+    const biMonthlyVolume: { period: string; count: number; resolved: number }[] = []
+    for (let i = 0; i < monthBuckets.length; i += 2) {
+      const [a, b] = [monthBuckets[i], monthBuckets[i + 1]]
+      biMonthlyVolume.push({
+        period: `${a.label.split(' ')[0]}–${b.label}`,
+        count: a.count + b.count,
+        resolved: a.resolved + b.resolved
       })
-    }
-
-    // Students and faculty only see their own scoped counts, not org-wide stats
-    if (session.user.role === 'STUDENT') {
-      return NextResponse.json({ userReports })
-    }
-    if (session.user.role === 'FACULTY') {
-      return NextResponse.json({ departmentReports })
     }
 
     return NextResponse.json({
@@ -192,8 +172,8 @@ export async function GET() {
       recentReports,
       resolvedThisMonth,
       avgResolutionTime,
-      departmentReports,
-      userReports,
+      departmentReports: 0,
+      userReports: 0,
       dailyVolume,
       monthlyVolume,
       biMonthlyVolume

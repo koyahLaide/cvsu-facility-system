@@ -41,7 +41,6 @@
    - `.next/static/` folder (copy to .next/standalone/.next/static)
    - `public/` folder (copy to .next/standalone/public)
    - `prisma/` folder
-   - `db/` folder (for SQLite)
    - `package.json`
 
 3. On the server, run:
@@ -112,10 +111,23 @@ zip -r cvsu-facility-services.zip . \
 
 Create a `.env` file with:
 ```
-DATABASE_URL="file:./db/custom.db"
-NEXTAUTH_SECRET="your-secret-key-here"
+# Supabase Postgres (Settings → Database → Connection string → Session pooler)
+DATABASE_URL="postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres?pgbouncer=true&connection_limit=1"
+DIRECT_DATABASE_URL="postgresql://postgres.<project-ref>:<password>@<db-host>:5432/postgres"
+
+# Supabase Storage (Settings → API) — report documents/photos live in PRIVATE
+# buckets and are served through the authenticated /api/files endpoint
+SUPABASE_URL="https://<project-ref>.supabase.co"
+SUPABASE_SERVICE_ROLE_KEY="<service-role-key>"
+
+# NextAuth — REQUIRED. The app refuses to start in production without
+# NEXTAUTH_SECRET (generate with: openssl rand -base64 32)
+NEXTAUTH_SECRET="<random-32-byte-base64>"
 NEXTAUTH_URL="http://localhost:3000"
 ```
+
+Note: report files are no longer stored in SQLite or in public buckets — the
+system runs on Supabase Postgres with private storage exclusively.
 
 ## Post-Deployment Setup
 
@@ -125,6 +137,10 @@ NEXTAUTH_URL="http://localhost:3000"
    bun run db:seed
    ```
 
+2. Report files uploaded before Oct 2026 were migrated to the private
+   `/api/files/...` scheme by `prisma/migrate-files-to-private.mjs`; new
+   uploads are stored private automatically.
+
 2. Default admin account:
    - Email: admin@cvsu.edu.ph
    - Password: password123
@@ -132,27 +148,17 @@ NEXTAUTH_URL="http://localhost:3000"
 
 ## Database Options
 
-### SQLite (Current - Good for development/small deployments)
-- Already configured
-- Database file: `db/custom.db`
-- No additional setup needed
+### PostgreSQL via Supabase (Current — what the system runs on)
+- `prisma/schema.prisma` provider is `postgresql` with a `directUrl`
+- Both `DATABASE_URL` (pooled) and `DIRECT_DATABASE_URL` (migrations) are required
+- Storage buckets `report-documents` / `report-images` are created private on
+  first upload; keep the service-role key server-side only
 
-### PostgreSQL (Recommended for production)
-1. Create PostgreSQL database
-2. Update DATABASE_URL in .env:
-   ```
-   DATABASE_URL="postgresql://user:password@localhost:5432/cvsu_facility"
-   ```
-3. Run: `bun run db:push`
-
-### MySQL
-1. Create MySQL database
-2. Update DATABASE_URL:
-   ```
-   DATABASE_URL="mysql://user:password@localhost:3306/cvsu_facility"
-   ```
-3. Update prisma/schema.prisma provider to mysql
-4. Run: `bun run db:push`
+### Other databases
+SQLite/MySQL are not wired up anymore: the schema targets PostgreSQL
+(`enum` types, `directUrl`). Switching providers means editing
+`prisma/schema.prisma` and reworking the storage assumptions in
+`prisma/migrate-files-to-private.mjs`.
 
 ## Need Help?
 - GitHub Issues: https://github.com/YOUR_USERNAME/cvsu-facility-services/issues

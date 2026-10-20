@@ -66,10 +66,13 @@ export async function GET(request: NextRequest) {
           prisma.taskSchedule.findMany({
             where: {
               personnelId: { in: personnelIds },
-              OR: [
-                { status: 'IN_PROGRESS' },
-                { status: 'SCHEDULED', startTime: { lte: now }, endTime: { gte: now } }
-              ]
+              // A task counts as "current" only while its time window is
+              // actually open. Previously IN_PROGRESS matched at any age, so
+              // a task started in August still showed the worker "On Task"
+              // forever when nobody pressed Complete.
+              status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+              startTime: { lte: now },
+              endTime: { gte: now }
             },
             include: { report: { select: { id: true, ticketNumber: true, title: true } } },
             orderBy: { startTime: 'asc' }

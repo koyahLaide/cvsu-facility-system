@@ -74,18 +74,36 @@ export async function PUT(
       updateData.closedAt = new Date()
     }
 
-    const report = await prisma.report.update({
-      where: { id },
-      data: updateData,
-      include: {
-        department: true,
-        statusHistory: {
-          include: {
-            changedBy: { select: { id: true, name: true, role: true } }
-          },
-          orderBy: { createdAt: 'desc' }
+    const report = await prisma.$transaction(async (tx) => {
+      const updated = await tx.report.update({
+        where: { id },
+        data: updateData,
+        include: {
+          department: true,
+          statusHistory: {
+            include: {
+              changedBy: { select: { id: true, name: true, role: true } }
+            },
+            orderBy: { createdAt: 'desc' }
+          }
         }
+      })
+
+      // Closing a report must also close its worker task — previously only
+      // the task-completion button did, so reports resolved through this
+      // route left workers stuck "On Task" on schedules that ended long ago.
+      if (status === 'RESOLVED' || status === 'CLOSED') {
+        await tx.taskSchedule.updateMany({
+          where: { reportId: id, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } },
+          data: { status: 'COMPLETED', actualEndTime: new Date() }
+        })
+        await tx.personnelAssignment.updateMany({
+          where: { reportId: id, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } },
+          data: { status: 'COMPLETED', completedAt: new Date() }
+        })
       }
+
+      return updated
     })
 
     await logAudit({

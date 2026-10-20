@@ -248,7 +248,6 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                         rel="noopener noreferrer"
                         className="block rounded-lg overflow-hidden border hover:opacity-90 transition-opacity"
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={img.url}
                           alt={img.caption || 'Report photo'}

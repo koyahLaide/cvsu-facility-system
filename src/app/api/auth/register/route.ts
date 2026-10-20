@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
+import { rateLimit, clientKey } from '@/lib/rate-limit'
 
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -20,6 +21,15 @@ const registerSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    // Registration spam guard: 10 attempts / 10 minutes per IP.
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip')
+    if (!rateLimit(clientKey(ip, 'register'), 10, 10 * 60 * 1000)) {
+      return NextResponse.json(
+        { error: 'Too many registration attempts. Please try again later.' },
+        { status: 429 }
+      )
+    }
+
     const body = await request.json()
     
     // Validate input
@@ -50,6 +60,20 @@ export async function POST(request: NextRequest) {
         { error: 'Employee ID is required for faculty' },
         { status: 400 }
       )
+    }
+
+    // Validate the department actually exists — an unknown ID would violate
+    // the FK constraint and surface as a 500 instead of a clean 400.
+    if (validatedData.departmentId) {
+      const department = await prisma.department.findUnique({
+        where: { id: validatedData.departmentId }
+      })
+      if (!department) {
+        return NextResponse.json(
+          { error: 'Invalid department selected' },
+          { status: 400 }
+        )
+      }
     }
     
     // Hash password

@@ -15,18 +15,29 @@ const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.webp']
 const DOCUMENT_SIZE_LIMIT = 10 * 1024 * 1024 // 10 MB
 const IMAGE_SIZE_LIMIT = 5 * 1024 * 1024     // 5 MB
 
+// Buckets are private; files are only reachable through the authenticated
+// /api/files endpoint (which issues short-lived signed URLs). This keeps
+// report documents — including anonymous reports — off the public internet.
 async function ensureBucket(
   supabase: ReturnType<typeof getSupabaseAdmin>,
   bucket: string,
-  isPublic: boolean,
   sizeLimit: number
 ) {
   const { data: buckets } = await supabase.storage.listBuckets()
-  if (!buckets?.find((b) => b.name === bucket)) {
-    await supabase.storage.createBucket(bucket, {
-      public: isPublic,
+  const existing = buckets?.find((b) => b.name === bucket)
+  if (!existing) {
+    const { error } = await supabase.storage.createBucket(bucket, {
+      public: false,
       fileSizeLimit: sizeLimit
     })
+    if (error) throw new Error(`Failed to create storage bucket: ${error.message}`)
+  } else if (existing.public) {
+    // Heal buckets that were created public by older versions of this route.
+    const { error } = await supabase.storage.updateBucket(bucket, {
+      public: false,
+      fileSizeLimit: sizeLimit
+    })
+    if (error) throw new Error(`Failed to make storage bucket private: ${error.message}`)
   }
 }
 
@@ -51,13 +62,16 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const mimeType = file.type || ''
+    const mimeType = (file.type || '').toLowerCase()
     const fileName = file.name.toLowerCase()
 
+    // Both the MIME type and the file extension must be allowed — previously
+    // either one passing was enough, so an HTML file renamed to ".pdf" slipped
+    // through and was stored (and served) with its real content type.
     if (uploadType === 'document') {
       const validMime = ALLOWED_DOCUMENT_MIME.includes(mimeType)
       const validExt = DOCUMENT_EXTS.some((ext) => fileName.endsWith(ext))
-      if (!validMime && !validExt) {
+      if (!validMime || !validExt) {
         return NextResponse.json(
           { error: 'Only PDF and DOCX files are allowed' },
           { status: 400 }
@@ -72,7 +86,7 @@ export async function POST(request: NextRequest) {
     } else {
       const validMime = ALLOWED_IMAGE_MIME.includes(mimeType)
       const validExt = IMAGE_EXTS.some((ext) => fileName.endsWith(ext))
-      if (!validMime && !validExt) {
+      if (!validMime || !validExt) {
         return NextResponse.json(
           { error: 'Only JPG, JPEG, PNG, and WEBP images are allowed' },
           { status: 400 }
@@ -90,9 +104,11 @@ export async function POST(request: NextRequest) {
     const bucket = uploadType === 'document' ? DOCUMENT_BUCKET : IMAGE_BUCKET
     const sizeLimit = uploadType === 'document' ? DOCUMENT_SIZE_LIMIT : IMAGE_SIZE_LIMIT
 
-    await ensureBucket(supabase, bucket, true, sizeLimit)
+    await ensureBucket(supabase, bucket, sizeLimit)
 
     const ext = fileName.split('.').pop() ?? 'bin'
+    // Storage paths are namespaced by the uploader's user ID — /api/files
+    // uses this prefix to authorize access to not-yet-submitted uploads.
     const storagePath = `reports/${session.user.id}-${Date.now()}.${ext}`
 
     const bytes = await file.arrayBuffer()
@@ -108,9 +124,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(storagePath)
-
-    return NextResponse.json({ url: urlData.publicUrl })
+    // Return the app-relative proxy path, not a public storage URL. The
+    // endpoint checks the session and report ownership before issuing a
+    // short-lived signed URL for the actual bytes.
+    return NextResponse.json({ url: `/api/files/${bucket}/${storagePath}` })
   } catch (error) {
     console.error('[Upload] Error:', error)
     return NextResponse.json(

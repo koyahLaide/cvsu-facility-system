@@ -5,6 +5,31 @@ import { authOptions } from '@/lib/auth'
 import { isGSOOrAdmin } from '@/lib/permissions'
 import { logAudit } from '@/lib/audit'
 import { z } from 'zod'
+import { Prisma } from '@prisma/client'
+
+class PersonnelConflictError extends Error {
+  constructor(public details: string) {
+    super('Personnel is already assigned during this time')
+  }
+}
+
+// Postgres can abort a serializable transaction under concurrent contention
+// (P2034). Retry a few times with backoff — this is exactly the double-booking
+// scenario the isolation level exists to catch.
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn()
+    } catch (error) {
+      const code = (error as { code?: string }).code
+      if (code === 'P2034' && attempt < 4) {
+        await new Promise((r) => setTimeout(r, 100 * attempt))
+        continue
+      }
+      throw error
+    }
+  }
+}
 
 const assignSchema = z.object({
   personnelId: z.string().min(1),
@@ -59,38 +84,37 @@ export async function POST(
       return NextResponse.json({ error: 'Personnel is not active' }, { status: 400 })
     }
 
-    const conflict = await prisma.taskSchedule.findFirst({
-      where: {
-        personnelId: data.personnelId,
-        status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
-        startTime: { lt: endTime },
-        endTime: { gt: startTime }
-      },
-      include: { report: { select: { ticketNumber: true, title: true } } }
-    })
-
-    if (conflict) {
-      return NextResponse.json(
-        {
-          error: 'Personnel is already assigned during this time',
-          details: `Conflicts with ${conflict.report.ticketNumber} from ${conflict.startTime.toISOString()} to ${conflict.endTime.toISOString()}`
+    const result = await withRetry(() => prisma.$transaction(async (tx) => {
+      // Conflict check runs INSIDE a serializable transaction so two
+      // concurrent assignments for overlapping slots can't both pass the
+      // check and both insert (the previous check-then-insert race).
+      const conflict = await tx.taskSchedule.findFirst({
+        where: {
+          personnelId: data.personnelId,
+          status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+          startTime: { lt: endTime },
+          endTime: { gt: startTime }
         },
-        { status: 409 }
-      )
-    }
+        include: { report: { select: { ticketNumber: true, title: true } } }
+      })
 
-    const result = await prisma.$transaction(async (tx) => {
+      if (conflict) {
+        throw new PersonnelConflictError(
+          `Conflicts with ${conflict.report.ticketNumber} from ${conflict.startTime.toISOString()} to ${conflict.endTime.toISOString()}`
+        )
+      }
+
+      // The schema allows only one assignment row per report
+      // (@@unique([reportId])), so reassignment must DELETE the old row —
+      // marking it COMPLETED and then creating a new one violates the
+      // unique constraint (this path used to 500). Past task schedules are
+      // kept and closed off; history lives in StatusHistory/audit log.
       const existingAssignment = await tx.personnelAssignment.findUnique({ where: { reportId } })
-      if (existingAssignment && existingAssignment.status !== 'COMPLETED' && existingAssignment.status !== 'CANCELLED') {
-        await tx.personnelAssignment.update({
-          where: { id: existingAssignment.id },
-          data: { status: 'COMPLETED', completedAt: new Date() }
-        })
+      if (existingAssignment) {
         await tx.taskSchedule.updateMany({
           where: { reportId, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } },
           data: { status: 'COMPLETED' }
         })
-      } else if (existingAssignment) {
         await tx.personnelAssignment.delete({ where: { id: existingAssignment.id } })
       }
 
@@ -131,7 +155,7 @@ export async function POST(
       }
 
       return { assignment, taskSchedule, updatedReport }
-    })
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }))
 
     await logAudit({
       userId: session.user.id,
@@ -172,6 +196,12 @@ export async function POST(
     )
   } catch (error) {
     console.error('[Assign Personnel API] POST error:', error)
+    if (error instanceof PersonnelConflictError) {
+      return NextResponse.json(
+        { error: error.message, details: error.details },
+        { status: 409 }
+      )
+    }
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues[0].message }, { status: 400 })
     }

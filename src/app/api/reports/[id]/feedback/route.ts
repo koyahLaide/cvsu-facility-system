@@ -40,6 +40,15 @@ export async function POST(
       return NextResponse.json({ error: 'Not authorized to submit feedback for this report' }, { status: 403 })
     }
 
+    // Feedback rates GSO's handling of the job, so it only makes sense once
+    // the work is done — the UI already gates on this, the API must too.
+    if (report.status !== 'RESOLVED' && report.status !== 'CLOSED') {
+      return NextResponse.json(
+        { error: 'Feedback can only be submitted after the report has been resolved' },
+        { status: 400 }
+      )
+    }
+
     // Check if feedback already exists
     if (report.feedback) {
       return NextResponse.json({ error: 'Feedback already submitted' }, { status: 400 })

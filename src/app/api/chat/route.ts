@@ -3,6 +3,7 @@ import { z } from 'zod'
 import ZAI from 'z-ai-web-dev-sdk'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { rateLimit, clientKey } from '@/lib/rate-limit'
 
 const chatSchema = z.object({
   message: z.string(),
@@ -119,6 +120,16 @@ export async function POST(request: NextRequest) {
         message: QUICK_RESPONSES[normalizedMessage],
         isBot: true
       })
+    }
+
+    // AI calls cost real money — cap them per user (canned answers above are
+    // free and unlimited). 20 AI messages / 5 min is far beyond human typing.
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip')
+    if (!rateLimit(clientKey(ip, `chat:${session.user.id}`), 20, 5 * 60 * 1000)) {
+      return NextResponse.json(
+        { error: 'You are sending messages too quickly. Please wait a moment.' },
+        { status: 429 }
+      )
     }
 
     // Use ZAI SDK for other queries
