@@ -54,7 +54,7 @@ local-*
 /examples/
 /mini-services/
 /.zscripts/
-/download/*.zip
+/download/
 cvsu-facility-system.zip
 
 # local database files
