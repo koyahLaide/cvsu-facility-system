@@ -86,7 +86,7 @@ export default function Home() {
               />
               <span aria-hidden className="h-14 w-px bg-white/40" />
               <BrandLogo
-                sources={['/gso-logo.png']}
+                sources={['/GSO_logo.png']}
                 alt="General Services Office logo"
                 fallbackLabel="GSO"
                 size={80}
