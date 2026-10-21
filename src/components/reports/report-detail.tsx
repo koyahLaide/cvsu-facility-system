@@ -120,6 +120,10 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
       setSelectedStatus(null)
       setStatusNotes('')
       queryClient.invalidateQueries({ queryKey: ['reports'] })
+      // Resolving/rejecting a report closes its task schedule server-side;
+      // refresh the personnel views so the list and schedule agree.
+      queryClient.invalidateQueries({ queryKey: ['personnel'] })
+      queryClient.invalidateQueries({ queryKey: ['personnel-schedule'] })
     }
   })
 

@@ -93,6 +93,7 @@ export function PersonnelAssignment({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['personnel-assignment', reportId] })
       queryClient.invalidateQueries({ queryKey: ['personnel'] })
+      queryClient.invalidateQueries({ queryKey: ['personnel-schedule'] })
       queryClient.invalidateQueries({ queryKey: ['reports'] })
       toast({ title: 'Success', description: 'Task updated successfully' })
     },

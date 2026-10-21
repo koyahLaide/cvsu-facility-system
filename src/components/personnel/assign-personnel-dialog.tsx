@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Loader2, UserCog, Clock } from 'lucide-react'
+import { Loader2, UserCog, Clock, AlertTriangle } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { format } from 'date-fns'
 import { SPECIALIZATION_META, getCategoryMeta } from '@/lib/report-meta'
@@ -37,6 +37,7 @@ interface Personnel {
   specialization: Specialization
   position: string | null
   currentTask: Task | null
+  overdueTask: Task | null
   upcomingTask: Task | null
   isAvailable: boolean
 }
@@ -44,6 +45,21 @@ interface Personnel {
 const specializationLabels: Record<Specialization, string> = Object.fromEntries(
   Object.entries(SPECIALIZATION_META).map(([key, meta]) => [key, meta.label])
 ) as Record<Specialization, string>
+
+const toInputDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+const toInputTime = (d: Date) =>
+  `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+
+// Next half hour from now, two hours long. The old 08:00–10:00 default made
+// GSO create already-expired tasks whenever they assigned after 10 AM — those
+// can never show as "On Task" in the personnel list, only as Overdue.
+function nextScheduleSlot(): { start: Date; end: Date } {
+  const start = new Date()
+  start.setMinutes(Math.ceil((start.getMinutes() + 1) / 30) * 30, 0, 0)
+  return { start, end: new Date(start.getTime() + 2 * 60 * 60 * 1000) }
+}
 
 interface AssignPersonnelDialogProps {
   reportId: string
@@ -66,13 +82,14 @@ export function AssignPersonnelDialog({
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
-  const today = new Date().toISOString().split('T')[0]
+  const today = toInputDate(new Date())
 
   const [selectedPersonnelId, setSelectedPersonnelId] = useState<string>('')
-  const [startDate, setStartDate] = useState(today)
-  const [startTime, setStartTime] = useState('08:00')
-  const [endDate, setEndDate] = useState(today)
-  const [endTime, setEndTime] = useState('10:00')
+  const [slot] = useState(() => nextScheduleSlot())
+  const [startDate, setStartDate] = useState(() => toInputDate(slot.start))
+  const [startTime, setStartTime] = useState(() => toInputTime(slot.start))
+  const [endDate, setEndDate] = useState(() => toInputDate(slot.end))
+  const [endTime, setEndTime] = useState(() => toInputTime(slot.end))
   const [notes, setNotes] = useState('')
 
   const { data, isLoading } = useQuery<{ personnel: Personnel[] }>({
@@ -115,6 +132,7 @@ export function AssignPersonnelDialog({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['personnel-assignment', reportId] })
       queryClient.invalidateQueries({ queryKey: ['personnel'] })
+      queryClient.invalidateQueries({ queryKey: ['personnel-schedule'] })
       queryClient.invalidateQueries({ queryKey: ['reports'] })
       toast({ title: 'Success', description: 'Personnel assigned successfully' })
       onOpenChange(false)
@@ -193,6 +211,11 @@ export function AssignPersonnelDialog({
                             Busy until {format(new Date(p.currentTask.endTime), 'p')}
                           </Badge>
                         )}
+                        {!p.currentTask && p.overdueTask && (
+                          <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                            Past due since {format(new Date(p.overdueTask.endTime), 'p')}
+                          </Badge>
+                        )}
                         {!p.currentTask && p.upcomingTask && (
                           <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200">
                             Next task at {format(new Date(p.upcomingTask.startTime), 'PP p')}
@@ -236,6 +259,16 @@ export function AssignPersonnelDialog({
             </div>
           </div>
         </div>
+
+        {canConfirm && endDateTime.getTime() < Date.now() && (
+          <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg text-sm flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+            <span>
+              This time slot has already passed — the task will show as <strong>Overdue</strong> in
+              the personnel list instead of <strong>On Task</strong>.
+            </span>
+          </div>
+        )}
 
         {selectedPersonnel && canConfirm && (
           <div className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg text-sm">

@@ -92,7 +92,10 @@ export async function PUT(
       // Closing a report must also close its worker task — previously only
       // the task-completion button did, so reports resolved through this
       // route left workers stuck "On Task" on schedules that ended long ago.
-      if (status === 'RESOLVED' || status === 'CLOSED') {
+      // REJECTED is included: leaving a task live on a rejected report left an
+      // un-dismissable "Past Due" badge on the worker, pointing at a report the
+      // GSO dashboard no longer surfaces anywhere.
+      if (status === 'RESOLVED' || status === 'CLOSED' || status === 'REJECTED') {
         await tx.taskSchedule.updateMany({
           where: { reportId: id, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } },
           data: { status: 'COMPLETED', actualEndTime: new Date() }

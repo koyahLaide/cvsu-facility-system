@@ -61,6 +61,7 @@ import {
   Mail,
   CheckCircle2,
   Clock,
+  AlertTriangle,
   XCircle,
   List,
   CalendarDays
@@ -90,6 +91,7 @@ interface Personnel {
   email: string | null
   position: string | null
   currentTask: Task | null
+  overdueTask: Task | null
   upcomingTask: Task | null
   isAvailable: boolean
 }
@@ -145,7 +147,10 @@ export function PersonnelManagement() {
       if (!response.ok) return { personnel: [] }
       return response.json()
     },
-    enabled: !!session?.user
+    enabled: !!session?.user,
+    // Re-check every minute so a worker flips to "On Task" on their own when
+    // a scheduled window opens, without the user having to reload the page.
+    refetchInterval: 60_000
   })
 
   const personnel = data?.personnel || []
@@ -273,7 +278,7 @@ export function PersonnelManagement() {
   }
 
   const totalPersonnel = personnel.length
-  const availableNow = personnel.filter((p) => p.isAvailable).length
+  const availableNow = personnel.filter((p) => p.isAvailable && !p.overdueTask).length
   const onTask = personnel.filter((p) => p.status === 'ACTIVE' && !!p.currentTask).length
   const onLeave = personnel.filter((p) => p.status === 'ON_LEAVE').length
 
@@ -464,6 +469,11 @@ export function PersonnelManagement() {
                             <Clock className="w-3 h-3 mr-1" />
                             On Task
                           </Badge>
+                        ) : p.overdueTask ? (
+                          <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200">
+                            <AlertTriangle className="w-3 h-3 mr-1" />
+                            Past Due
+                          </Badge>
                         ) : (
                           <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
                             <CheckCircle2 className="w-3 h-3 mr-1" />
@@ -475,6 +485,10 @@ export function PersonnelManagement() {
                         {p.currentTask ? (
                           <span>
                             {p.currentTask.report.ticketNumber} · until {format(new Date(p.currentTask.endTime), 'p')}
+                          </span>
+                        ) : p.overdueTask ? (
+                          <span className="text-red-600 dark:text-red-400">
+                            Overdue: {p.overdueTask.report.ticketNumber} · was due {format(new Date(p.overdueTask.endTime), 'p')}
                           </span>
                         ) : p.upcomingTask ? (
                           <span className="text-muted-foreground">

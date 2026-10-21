@@ -60,22 +60,42 @@ export async function GET(request: NextRequest) {
     // of 2 per worker — the previous N+1 pattern (1 + 2*N Prisma calls, all
     // racing for this project's single pooled DB connection) timed out and
     // 500'd once there were enough personnel rows to matter.
-    const [currentTasks, upcomingTasks] = personnelIds.length === 0
-      ? [[], []]
+    const [currentTasks, overdueTasks, upcomingTasks] = personnelIds.length === 0
+      ? [[], [], []]
       : await Promise.all([
           prisma.taskSchedule.findMany({
             where: {
               personnelId: { in: personnelIds },
-              // A task counts as "current" only while its time window is
-              // actually open. Previously IN_PROGRESS matched at any age, so
-              // a task started in August still showed the worker "On Task"
-              // forever when nobody pressed Complete.
-              status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
-              startTime: { lte: now },
-              endTime: { gte: now }
+              // "On Task" = working right now, by two rules:
+              // - IN_PROGRESS (someone pressed Start): on task immediately,
+              //   even before the scheduled slot opens — starting work IS the
+              //   signal, so waiting for the clock would contradict the button.
+              // - SCHEDULED: only while its time window is actually open.
+              // A started task whose window has fully passed is excluded here
+              // on purpose — it lands in the overdue bucket instead, so an
+              // IN_PROGRESS task nobody completes can't show "On Task" forever
+              // (the bug this bucketing replaced).
+              OR: [
+                { status: 'IN_PROGRESS', endTime: { gte: now } },
+                { status: 'SCHEDULED', startTime: { lte: now }, endTime: { gte: now } }
+              ]
             },
             include: { report: { select: { id: true, ticketNumber: true, title: true } } },
             orderBy: { startTime: 'asc' }
+          }),
+          // Missed tasks: still SCHEDULED/IN_PROGRESS but their window has
+              // already closed. Without this bucket they were invisible in the
+              // list ("—") while the schedule tab showed them — the assign
+              // dialog's default slot is today 08:00–10:00, so assigning after
+              // 10am produced exactly this "assigned but no task shows" state.
+          prisma.taskSchedule.findMany({
+            where: {
+              personnelId: { in: personnelIds },
+              status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+              endTime: { lt: now }
+            },
+            include: { report: { select: { id: true, ticketNumber: true, title: true } } },
+            orderBy: { endTime: 'desc' }
           }),
           prisma.taskSchedule.findMany({
             where: {
@@ -92,6 +112,10 @@ export async function GET(request: NextRequest) {
     for (const task of currentTasks) {
       if (!currentTaskByPersonnel.has(task.personnelId)) currentTaskByPersonnel.set(task.personnelId, task)
     }
+    const overdueTaskByPersonnel = new Map<string, (typeof overdueTasks)[number]>()
+    for (const task of overdueTasks) {
+      if (!overdueTaskByPersonnel.has(task.personnelId)) overdueTaskByPersonnel.set(task.personnelId, task)
+    }
     const upcomingTaskByPersonnel = new Map<string, (typeof upcomingTasks)[number]>()
     for (const task of upcomingTasks) {
       if (!upcomingTaskByPersonnel.has(task.personnelId)) upcomingTaskByPersonnel.set(task.personnelId, task)
@@ -102,6 +126,7 @@ export async function GET(request: NextRequest) {
       return {
         ...p,
         currentTask,
+        overdueTask: overdueTaskByPersonnel.get(p.id) ?? null,
         upcomingTask: upcomingTaskByPersonnel.get(p.id) ?? null,
         isAvailable: p.status === 'ACTIVE' && !currentTask
       }
