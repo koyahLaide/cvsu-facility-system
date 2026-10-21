@@ -336,7 +336,7 @@ export function GSODashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Reports by Department</CardTitle>
+                  <CardTitle>Reports by College</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {stats?.reportsByDepartment?.length > 0 ? (

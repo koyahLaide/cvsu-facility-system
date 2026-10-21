@@ -51,7 +51,7 @@ export function StudentDashboard() {
       case 'STUDENT':
         return 'Student Dashboard'
       case 'FACULTY':
-        return 'Faculty Dashboard'
+        return 'Staff Dashboard'
       default:
         return 'Dashboard'
     }

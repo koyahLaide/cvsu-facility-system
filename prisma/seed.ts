@@ -99,53 +99,58 @@ async function main() {
   // Create departments one by one (not in parallel to avoid prepared statement issues)
   console.log('Creating departments...')
   
-  const ceit = await prisma.department.upsert({
-    where: { code: 'CEIT' },
-    update: {},
-    create: {
-      name: 'College of Engineering and Information Technology',
-      code: 'CEIT',
-      description: 'College of Engineering and Information Technology',
-      location: 'CEIT Building'
+  // Relabel legacy rows to their official CvSU Main equivalents so existing
+  // users and reports keep pointing at the right college.
+  const legacyRenames: { from: string; to: string; name: string }[] = [
+    { from: 'CBA', to: 'CEMDS', name: 'College of Economics, Management and Development Studies' },
+    { from: 'COE', to: 'CED', name: 'College of Education' },
+    {
+      from: 'CAF',
+      to: 'CAFENR',
+      name: 'College of Agriculture, Food, Environment and Natural Resources'
     }
-  })
-  console.log('Created:', ceit.code)
+  ]
+  for (const rename of legacyRenames) {
+    const legacy = await prisma.department.findUnique({ where: { code: rename.from } })
+    if (legacy) {
+      await prisma.department.update({
+        where: { id: legacy.id },
+        data: { code: rename.to, name: rename.name }
+      })
+      console.log('Relabeled:', rename.from, '->', rename.to)
+    }
+  }
 
-  const cas = await prisma.department.upsert({
-    where: { code: 'CAS' },
-    update: {},
-    create: {
-      name: 'College of Arts and Sciences',
-      code: 'CAS',
-      description: 'College of Arts and Sciences',
-      location: 'CAS Building'
-    }
-  })
-  console.log('Created:', cas.code)
+  // Official colleges of CvSU Main
+  const collegeSeed = [
+    { code: 'CAFENR', name: 'College of Agriculture, Food, Environment and Natural Resources', location: 'CAFENR Building' },
+    { code: 'CAS', name: 'College of Arts and Sciences', location: 'CAS Building' },
+    { code: 'CCJ', name: 'College of Criminal Justice', location: 'CCJ Building' },
+    { code: 'CEMDS', name: 'College of Economics, Management and Development Studies', location: 'CEMDS Building' },
+    { code: 'CED', name: 'College of Education', location: 'CED Building' },
+    { code: 'CEIT', name: 'College of Engineering and Information Technology', location: 'CEIT Building' },
+    { code: 'CON', name: 'College of Nursing', location: 'CON Building' },
+    { code: 'CSPEAR', name: 'College of Sports, Physical Education and Recreation', location: 'CSPEAR Building' },
+    { code: 'CTHM', name: 'College of Tourism and Hospitality Management', location: 'CTHM Building' },
+    { code: 'CVMBS', name: 'College of Veterinary Medicine and Biomedical Sciences', location: 'CVMBS Building' },
+    { code: 'GS/OLC', name: 'Graduate School and Open Learning College', location: 'Graduate School Building' }
+  ] as const
 
-  const cba = await prisma.department.upsert({
-    where: { code: 'CBA' },
-    update: {},
-    create: {
-      name: 'College of Business Administration',
-      code: 'CBA',
-      description: 'College of Business Administration',
-      location: 'CBA Building'
-    }
-  })
-  console.log('Created:', cba.code)
-
-  const coe = await prisma.department.upsert({
-    where: { code: 'COE' },
-    update: {},
-    create: {
-      name: 'College of Education',
-      code: 'COE',
-      description: 'College of Education',
-      location: 'COE Building'
-    }
-  })
-  console.log('Created:', coe.code)
+  const collegesByCode = new Map<string, Awaited<ReturnType<typeof prisma.department.upsert>>>()
+  for (const college of collegeSeed) {
+    const row = await prisma.department.upsert({
+      where: { code: college.code },
+      update: { name: college.name, description: college.name, location: college.location },
+      create: {
+        name: college.name,
+        code: college.code,
+        description: college.name,
+        location: college.location
+      }
+    })
+    collegesByCode.set(college.code, row)
+    console.log('Created:', row.code)
+  }
 
   const gso = await prisma.department.upsert({
     where: { code: 'GSO' },
@@ -159,29 +164,8 @@ async function main() {
   })
   console.log('Created:', gso.code)
 
-  const con = await prisma.department.upsert({
-    where: { code: 'CON' },
-    update: {},
-    create: {
-      name: 'College of Nursing',
-      code: 'CON',
-      description: 'College of Nursing',
-      location: 'CON Building'
-    }
-  })
-  console.log('Created:', con.code)
-
-  const caf = await prisma.department.upsert({
-    where: { code: 'CAF' },
-    update: {},
-    create: {
-      name: 'College of Agriculture',
-      code: 'CAF',
-      description: 'College of Agriculture, Forestry and Environmental Science',
-      location: 'CAF Building'
-    }
-  })
-  console.log('Created:', caf.code)
+  const ceit = collegesByCode.get('CEIT')!
+  const cas = collegesByCode.get('CAS')!
 
   console.log('Departments created successfully!')
 
@@ -344,7 +328,7 @@ async function main() {
   } else {
     console.log('\nGenerating dummy reports...')
 
-    const departments = [ceit, cas, cba, coe, gso, con, caf]
+    const departments = [...collegesByCode.values(), gso]
     const gsoStaffIds = [gsoStaff1.id, gsoStaff2.id]
     const reporterPool: { id: string; departmentId: string }[] = [
       { id: student1.id, departmentId: ceit.id },

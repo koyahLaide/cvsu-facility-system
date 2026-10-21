@@ -27,7 +27,7 @@ const ACTION_LABELS: Record<string, string> = {
   PERSONNEL_CREATED: 'Personnel Added',
   PERSONNEL_UPDATED: 'Personnel Updated',
   PERSONNEL_DELETED: 'Personnel Removed',
-  DEPARTMENT_CREATED: 'Department Created'
+  DEPARTMENT_CREATED: 'College Created'
 }
 
 export function AuditLogPanel() {

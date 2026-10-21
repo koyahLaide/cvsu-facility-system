@@ -237,7 +237,7 @@ export function AnalyticsCharts({ statistics, showStatTiles = true }: AnalyticsC
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card data-pdf-chart="by-department">
           <CardHeader>
-            <CardTitle>Requests by department</CardTitle>
+            <CardTitle>Requests by college</CardTitle>
           </CardHeader>
           <CardContent>
             <ChartContainer config={countConfig} className="h-72 w-full">

@@ -37,7 +37,7 @@ export async function PUT(
     const facultyStatuses = ['UNDER_REVIEW', 'FORWARDED_TO_GSO']
     if (isFaculty(session.user.role)) {
       if (!facultyStatuses.includes(status)) {
-        return NextResponse.json({ error: 'Faculty can only set UNDER_REVIEW or FORWARDED_TO_GSO' }, { status: 403 })
+        return NextResponse.json({ error: 'Staff can only set UNDER_REVIEW or FORWARDED_TO_GSO' }, { status: 403 })
       }
       if (currentReport.departmentId !== session.user.departmentId) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

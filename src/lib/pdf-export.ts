@@ -15,8 +15,23 @@ interface ReportMeta {
 const MARGIN = 40
 
 function getFinalY(doc: jsPDF, fallback: number): number {
-  const withAutoTable = doc as jsPDF & { getLastAutoTable?: () => { finalY?: number } | null }
-  return withAutoTable.getLastAutoTable?.()?.finalY ?? fallback
+  // jspdf-autotable writes its result onto the jsPDF instance itself as
+  // `lastAutoTable` (carrying `finalY`). The previous lookup called
+  // `getLastAutoTable()` on the document, but that helper only exists on the
+  // plugin's internal DocHandler — so it always returned undefined and this
+  // fell back to the hardcoded `startY + 100`. Every section heading was
+  // then placed ~30pt above where the table above it actually ended, which
+  // is why headings rendered on top of the previous table's last rows.
+  const withAutoTable = doc as jsPDF & {
+    getLastAutoTable?: () => { finalY?: number } | null
+    lastAutoTable?: { finalY?: number } | false
+  }
+  const fromHelper = withAutoTable.getLastAutoTable?.()?.finalY
+  // `lastAutoTable` is initialized to `false`, hence the truthiness check.
+  const fromInstance = withAutoTable.lastAutoTable
+    ? withAutoTable.lastAutoTable.finalY
+    : undefined
+  return fromHelper ?? fromInstance ?? fallback
 }
 
 function addHeader(doc: jsPDF, meta: ReportMeta): number {
@@ -84,12 +99,12 @@ function addStatusTable(doc: jsPDF, statistics: AnalyticsStatistics, startY: num
 function addDepartmentTable(doc: jsPDF, statistics: AnalyticsStatistics, startY: number): number {
   doc.setFontSize(12)
   doc.setFont('helvetica', 'bold')
-  doc.text('Requests by department', MARGIN, startY)
+  doc.text('Requests by college', MARGIN, startY)
 
   const rows = [...(statistics.reportsByDepartment ?? [])].sort((a, b) => b.count - a.count)
   autoTable(doc, {
     startY: startY + 8,
-    head: [['Department', 'Count']],
+    head: [['College', 'Count']],
     body: rows.map((r) => [r.department, String(r.count)]),
     theme: 'grid',
     styles: { fontSize: 9, cellPadding: 5 },

@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
       })
       if (!department) {
         return NextResponse.json(
-          { error: 'Invalid department selected' },
+          { error: 'Invalid college selected' },
           { status: 400 }
         )
       }

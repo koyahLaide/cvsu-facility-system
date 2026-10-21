@@ -57,7 +57,7 @@ export function FacultyDashboard() {
             <div>
               <h1 className="text-2xl font-bold">Professor Dashboard</h1>
               <p className="text-muted-foreground">
-                {session?.user?.name} • {session?.user?.departmentId ? 'Department Reports' : 'All Reports'}
+                {session?.user?.name} • {session?.user?.departmentId ? 'College Reports' : 'All Reports'}
               </p>
             </div>
             <div className="relative w-full sm:w-64">
@@ -99,7 +99,7 @@ export function FacultyDashboard() {
                 <CardContent>
                   <div className="flex items-center text-sm text-muted-foreground">
                     <FileText className="w-4 h-4 mr-1" />
-                    In your department
+                    In your college
                   </div>
                 </CardContent>
               </Card>
@@ -148,7 +148,7 @@ export function FacultyDashboard() {
             <Card>
               <CardHeader>
                 <CardTitle>Recent Reports</CardTitle>
-                <CardDescription>Latest maintenance requests from your department</CardDescription>
+                <CardDescription>Latest maintenance requests from your college</CardDescription>
               </CardHeader>
               <CardContent>
                 {isLoading ? (
@@ -158,7 +158,7 @@ export function FacultyDashboard() {
                 ) : reports.length === 0 ? (
                   <div className="text-center py-8">
                     <FileText className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">No reports in your department</p>
+                    <p className="text-muted-foreground">No reports in your college</p>
                   </div>
                 ) : (
                   <div className="space-y-4">

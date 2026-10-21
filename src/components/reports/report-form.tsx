@@ -25,7 +25,7 @@ const reportSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters'),
   description: z.string().min(10, 'Description must be at least 10 characters'),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
-  departmentId: z.string().min(1, 'Please select a department'),
+  departmentId: z.string().min(1, 'Please select a college'),
   building: z.string().optional(),
   room: z.string().optional(),
   floor: z.string().optional(),
@@ -217,7 +217,7 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
             </div>
             <h2 className="text-2xl font-bold text-green-600">Report Submitted Successfully!</h2>
             <p className="text-muted-foreground">
-              Your report has been submitted and forwarded to the department.
+              Your report has been submitted and forwarded to the college.
             </p>
             <div className="bg-muted p-4 rounded-lg inline-block">
               <p className="text-sm text-muted-foreground">Your Ticket Number</p>
@@ -267,10 +267,10 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
 
           {/* Department */}
           <div className="space-y-2">
-            <Label htmlFor="departmentId">Department *</Label>
+            <Label htmlFor="departmentId">College *</Label>
             <Select onValueChange={(value) => setValue('departmentId', value)}>
               <SelectTrigger>
-                <SelectValue placeholder="Select department where issue is located" />
+                <SelectValue placeholder="Select college where issue is located" />
               </SelectTrigger>
               <SelectContent>
                 {departments.filter((d: { code: string }) => d.code !== 'GSO').map((dept: { id: string; name: string; code: string }) => (

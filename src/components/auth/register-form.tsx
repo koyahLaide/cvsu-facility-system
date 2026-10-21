@@ -152,7 +152,7 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="STUDENT">Student</SelectItem>
-                <SelectItem value="FACULTY">Faculty</SelectItem>
+                <SelectItem value="FACULTY">Staff</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -210,23 +210,23 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="departmentId">Department</Label>
+            <Label htmlFor="departmentId">College</Label>
             {departmentsError ? (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
-                  Failed to load departments. Please refresh the page.
+                  Failed to load colleges. Please refresh the page.
                 </AlertDescription>
               </Alert>
             ) : isLoadingDepartments ? (
               <div className="flex items-center gap-2 p-3 border rounded-md bg-muted">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-sm text-muted-foreground">Loading departments...</span>
+                <span className="text-sm text-muted-foreground">Loading colleges...</span>
               </div>
             ) : (
               <Select onValueChange={(value) => setValue('departmentId', value)}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select your department" />
+                  <SelectValue placeholder="Select your college" />
                 </SelectTrigger>
                 <SelectContent>
                   {availableDepartments.map((dept: { id: string; name: string; code: string }) => (

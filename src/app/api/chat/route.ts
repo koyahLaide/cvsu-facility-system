@@ -24,7 +24,7 @@ Key information about the system:
 - Students and faculty can submit maintenance/facility reports
 - Each report gets a unique ticket number (format: CvSU-YYYY-MM-XXXX)
 - When submitting, students do NOT choose a category — the GSO (General Services Office) assigns the category after receiving the report
-- Reports are first reviewed by department faculty, who can forward them to GSO
+- Reports are first reviewed by college staff, who can forward them to GSO
 - GSO staff assigns the category, then handles the actual maintenance/repair work
 - Users can track their report status and receive notifications through the system
 - When a report is resolved, students can leave a star rating and feedback for GSO service
@@ -53,7 +53,7 @@ const QUICK_RESPONSES: Record<string, string> = {
 1. **Log in** to your CvSU Facility Services account
 2. Click the **"Submit Report"** button on your dashboard
 3. Fill in the required information:
-   • Choose the **department** and **location** where the issue is
+   • Choose the **college** and **location** where the issue is
    • Provide a detailed **description** of the issue
    • Set the **priority level** (Low, Medium, High, Urgent)
 4. Click **"Submit"** to send your report
@@ -75,7 +75,7 @@ Each report has a unique ticket number (e.g., CvSU-2026-01-0001). Keep this numb
 **Status Updates:**
 Your report goes through these stages:
 • **Submitted** - Report received
-• **Under Review** - Department faculty reviewing
+• **Under Review** - College staff reviewing
 • **Forwarded to GSO** - Sent to General Services Office
 • **Acknowledged** - GSO has received and validated
 • **In Progress** - Work has begun

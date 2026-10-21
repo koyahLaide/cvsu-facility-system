@@ -16,7 +16,7 @@ export async function GET() {
   } catch (error) {
     console.error('[Departments API] Error:', error)
     return NextResponse.json(
-      { error: 'Failed to fetch departments', details: error instanceof Error ? error.message : 'Unknown error' },
+      { error: 'Failed to fetch colleges', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }
     )
   }
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
 
     if (existing) {
       return NextResponse.json(
-        { error: 'Department with this name or code already exists' },
+        { error: 'College with this name or code already exists' },
         { status: 400 }
       )
     }
@@ -70,14 +70,14 @@ export async function POST(request: NextRequest) {
     await logAudit({
       userId: session.user.id,
       action: 'DEPARTMENT_CREATED',
-      details: `Created department ${department.name} (${department.code})`
+      details: `Created college ${department.name} (${department.code})`
     })
 
     return NextResponse.json(department)
   } catch (error) {
     console.error('Error creating department:', error)
     return NextResponse.json(
-      { error: 'Failed to create department' },
+      { error: 'Failed to create college' },
       { status: 500 }
     )
   }

@@ -69,7 +69,7 @@ interface UserAccount {
 
 const ROLE_LABELS: Record<UserAccount['role'], string> = {
   STUDENT: 'Student',
-  FACULTY: 'Faculty',
+  FACULTY: 'Staff',
   GSO_STAFF: 'GSO Personnel',
   ADMIN: 'GSO Admin'
 }
@@ -143,7 +143,7 @@ export function AdminDashboard() {
       
       if (!response.ok) {
         const error = await response.json()
-        throw new Error(error.error || 'Failed to add department')
+        throw new Error(error.error || 'Failed to add college')
       }
       
       return response.json()
@@ -154,7 +154,7 @@ export function AdminDashboard() {
       setNewDept({ name: '', code: '', location: '', description: '' })
       toast({
         title: 'Success',
-        description: 'Department added successfully'
+        description: 'College added successfully'
       })
     },
     onError: (error: Error) => {
@@ -244,7 +244,7 @@ export function AdminDashboard() {
     if (!newDept.name.trim() || !newDept.code.trim()) {
       toast({
         title: 'Error',
-        description: 'Department name and code are required',
+        description: 'College name and code are required',
         variant: 'destructive'
       })
       return
@@ -302,9 +302,9 @@ export function AdminDashboard() {
               <FileText className="w-4 h-4 lg:mr-1" />
               <span className="hidden lg:inline">Reports</span>
             </TabsTrigger>
-            <TabsTrigger value="departments" aria-label="Departments" className="flex-1 min-w-10">
+            <TabsTrigger value="departments" aria-label="Colleges" className="flex-1 min-w-10">
               <Building2 className="w-4 h-4 lg:mr-1" />
-              <span className="hidden lg:inline">Departments</span>
+              <span className="hidden lg:inline">Colleges</span>
             </TabsTrigger>
             <TabsTrigger value="users" aria-label="Users" className="flex-1 min-w-10">
               <Users className="w-4 h-4 lg:mr-1" />
@@ -343,7 +343,7 @@ export function AdminDashboard() {
 
               <Card>
                 <CardHeader className="pb-2">
-                  <CardDescription>Departments</CardDescription>
+                  <CardDescription>Colleges</CardDescription>
                   <CardTitle className="text-3xl">{departments.length}</CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -428,26 +428,26 @@ export function AdminDashboard() {
               <CardHeader>
                 <div className="flex justify-between items-center">
                   <div>
-                    <CardTitle>Departments</CardTitle>
-                    <CardDescription>Manage campus departments</CardDescription>
+                    <CardTitle>Colleges</CardTitle>
+                    <CardDescription>Manage campus colleges</CardDescription>
                   </div>
                   <Dialog open={isAddDeptOpen} onOpenChange={setIsAddDeptOpen}>
                     <DialogTrigger asChild>
                       <Button>
                         <Plus className="w-4 h-4 mr-2" />
-                        Add Department
+                        Add College
                       </Button>
                     </DialogTrigger>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Add New Department</DialogTitle>
+                        <DialogTitle>Add New College</DialogTitle>
                         <DialogDescription>
-                          Create a new department in the system.
+                          Create a new college in the system.
                         </DialogDescription>
                       </DialogHeader>
                       <div className="space-y-4 py-4">
                         <div className="space-y-2">
-                          <Label htmlFor="dept-name">Department Name *</Label>
+                          <Label htmlFor="dept-name">College Name *</Label>
                           <Input
                             id="dept-name"
                             placeholder="e.g., College of Engineering"
@@ -456,7 +456,7 @@ export function AdminDashboard() {
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="dept-code">Department Code *</Label>
+                          <Label htmlFor="dept-code">College Code *</Label>
                           <Input
                             id="dept-code"
                             placeholder="e.g., COE"
@@ -479,7 +479,7 @@ export function AdminDashboard() {
                           <Label htmlFor="dept-desc">Description</Label>
                           <Input
                             id="dept-desc"
-                            placeholder="Brief description of the department"
+                            placeholder="Brief description of the college"
                             value={newDept.description}
                             onChange={(e) => setNewDept({ ...newDept, description: e.target.value })}
                           />
@@ -499,7 +499,7 @@ export function AdminDashboard() {
                               Adding...
                             </>
                           ) : (
-                            'Add Department'
+                            'Add College'
                           )}
                         </Button>
                       </DialogFooter>
@@ -515,7 +515,7 @@ export function AdminDashboard() {
                 ) : (departments || []).length === 0 ? (
                   <div className="text-center py-8">
                     <Building2 className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">No departments found. Add your first department.</p>
+                    <p className="text-muted-foreground">No colleges found. Add your first college.</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -558,7 +558,7 @@ export function AdminDashboard() {
                       <SelectContent>
                         <SelectItem value="ALL">All Roles</SelectItem>
                         <SelectItem value="STUDENT">Students</SelectItem>
-                        <SelectItem value="FACULTY">Faculty</SelectItem>
+                        <SelectItem value="FACULTY">Staff</SelectItem>
                         <SelectItem value="GSO_STAFF">GSO Personnel</SelectItem>
                         <SelectItem value="ADMIN">GSO Admin</SelectItem>
                       </SelectContent>
@@ -753,7 +753,7 @@ export function AdminDashboard() {
                     <Label>Test Accounts</Label>
                     <div className="text-sm text-muted-foreground space-y-1">
                       <p>Student: student1@cvsu.edu.ph / password123</p>
-                      <p>Faculty: faculty@cvsu.edu.ph / password123</p>
+                      <p>Staff: faculty@cvsu.edu.ph / password123</p>
                       <p>GSO: gso@cvsu.edu.ph / password123</p>
                       <p>Admin: admin@cvsu.edu.ph / password123</p>
                     </div>
