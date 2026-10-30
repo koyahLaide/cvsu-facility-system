@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import ZAI from 'z-ai-web-dev-sdk'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { rateLimit, clientKey } from '@/lib/rate-limit'
@@ -10,41 +9,13 @@ const chatSchema = z.object({
   sessionId: z.string().optional()
 })
 
-// System prompt for the chatbot
-const SYSTEM_PROMPT = `You are a helpful assistant for the CvSU (Cavite State University) Facility Services and Maintenance Request System.
-
-Your role is to:
-1. Help students, faculty, and staff report facility maintenance issues
-2. Guide users through the reporting process
-3. Answer questions about the system and how it works
-4. Provide information about report statuses and procedures
-5. Help users understand the workflow
-
-Key information about the system:
-- Students and faculty can submit maintenance/facility reports
-- Each report gets a unique ticket number (format: CvSU-YYYY-MM-XXXX)
-- When submitting, students do NOT choose a category — the GSO (General Services Office) assigns the category after receiving the report
-- Reports are first reviewed by college staff, who can forward them to GSO
-- GSO staff assigns the category, then handles the actual maintenance/repair work
-- Users can track their report status and receive notifications through the system
-- When a report is resolved, students can leave a star rating and feedback for GSO service
-
-Report categories (assigned by GSO, not the student):
-- Carpentry: woodwork, doors, windows, furniture repair
-- Masonry: concrete, walls, tiles, flooring
-- Plumbing: leaks, pipes, drainage, water supply
-- Electrical: wiring, outlets, lighting, power issues
-- Auxiliary: general support, equipment, miscellaneous facility issues
-
-Priority levels: Low, Medium, High, Urgent
-
-Status flow: Submitted → Under Review → Forwarded to GSO → Acknowledged → In Progress → Resolved → Closed
-
-Admin can create and manage GSO personnel accounts through the Admin dashboard.
-
-Be friendly, helpful, and concise. If users ask about specific reports, remind them they can check their dashboard for status updates.
-
-Respond in English but you can understand Filipino/Tagalog if the user speaks in that language.`
+// Embedded FAQ keyword map: which stored question a free-form question maps to.
+// Rule-based only — the chatbot never calls an external AI service.
+const FAQ_KEYWORDS: Record<string, string[]> = {
+  'how do i submit a report?': ['submit', 'file a report', 'report an issue', 'new report', 'how to report'],
+  'how do i track my report?': ['track', 'status', 'progress', 'check my report', 'update on my'],
+  'what categories are available?': ['categor', 'carpentry', 'masonry', 'plumbing', 'electrical', 'auxiliary', 'type of issue']
+}
 
 // Pre-defined responses for quick actions
 const QUICK_RESPONSES: Record<string, string> = {
@@ -80,6 +51,8 @@ Your report goes through these stages:
 • **Acknowledged** - GSO has received and validated
 • **In Progress** - Work has begun
 • **Resolved** - Issue has been fixed
+• **Rejected** - Request was not approved
+• **Closed** - Request completed
 
 You'll receive notifications when the status changes!`,
 
@@ -122,8 +95,9 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // AI calls cost real money — cap them per user (canned answers above are
-    // free and unlimited). 20 AI messages / 5 min is far beyond human typing.
+    // Rate-limit free-form questions: the canned answers above are returned
+    // instantly, so this only caps how often the keyword matcher and fallback
+    // run. 20 messages / 5 min is far beyond human typing.
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip')
     if (!rateLimit(clientKey(ip, `chat:${session.user.id}`), 20, 5 * 60 * 1000)) {
       return NextResponse.json(
@@ -132,28 +106,25 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Use ZAI SDK for other queries
-    const zai = await ZAI.create()
+    // Embedded rule-based FAQ matching (exact wording is handled above)
+    const match = Object.keys(QUICK_RESPONSES).find((key) =>
+      FAQ_KEYWORDS[key]?.some((word) => normalizedMessage.includes(word))
+    )
 
-    const response = await zai.chat.completions.create({
-      messages: [
-        { role: 'assistant', content: SYSTEM_PROMPT },
-        { role: 'user', content: message }
-      ],
-      thinking: { type: 'disabled' }
-    })
-
-    const aiResponse = response.choices[0]?.message?.content
-
-    if (!aiResponse) {
+    if (match) {
       return NextResponse.json({
-        message: "I apologize, I couldn't process your request. Please try again or contact support if the issue persists.",
+        message: QUICK_RESPONSES[match],
         isBot: true
       })
     }
 
+    // No stored answer matches: show the questions this assistant can answer
+    const faqList = Object.keys(QUICK_RESPONSES)
+      .map((key) => `• ${key.charAt(0).toUpperCase() + key.slice(1).replace(/\bi\b/g, 'I')}`)
+      .join('\n')
+
     return NextResponse.json({
-      message: aiResponse,
+      message: `I can only answer the following frequently asked questions:\n\n${faqList}\n\nPlease pick one of these, or contact the GSO office directly for other concerns.`,
       isBot: true
     })
   } catch (error) {
