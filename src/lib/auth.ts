@@ -1,4 +1,4 @@
-import type { NextAuthOptions } from 'next-auth'
+import type { NextAuthOptions, Session } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { prisma } from './db'
 import bcrypt from 'bcryptjs'
@@ -46,7 +46,29 @@ declare module 'next-auth/jwt' {
     id: string
     role: string
     departmentId?: string | null
+    /** Epoch ms of the last request that used this session — the server-side idle clock. */
+    lastActivity?: number
   }
+}
+
+// Server-side idle ceiling. The client enforces the idle policy only while its
+// tab is alive (10 min idle -> 30 s warning -> sign out, see
+// src/components/auth/idle-timeout-handler.tsx), so a closed browser never
+// runs that clock. The JWT therefore records when it was last used, and a
+// request arriving after this ceiling finds the session dead: /api/auth/session
+// returns an empty payload (the app flips to the login screen) and
+// getServerSession() returns null (every API route answers 401).
+//
+// 10 min idle + 30 s client warning + 30 s slack for the 30 s notification
+// poll that keeps a live, focused tab stamped. Closed or backgrounded for
+// longer than this and the next visit requires signing in again.
+const SERVER_IDLE_TIMEOUT_MS = 10 * 60 * 1000 + 30 * 1000 + 30 * 1000 // 11 minutes
+
+function isIdleExpired(lastActivity: number | undefined | null): boolean {
+  // A token with no timestamp predates idle tracking (or was issued by an
+  // older build) — treat it as expired so it cannot outlive the policy.
+  if (typeof lastActivity !== 'number') return true
+  return Date.now() - lastActivity > SERVER_IDLE_TIMEOUT_MS
 }
 
 export const authOptions: NextAuthOptions = {
@@ -91,15 +113,35 @@ export const authOptions: NextAuthOptions = {
     })
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id
         token.role = (user as unknown as { role: string }).role
         token.departmentId = (user as unknown as { departmentId?: string | null }).departmentId
+        token.lastActivity = Date.now()
+        return token
       }
+
+      if (trigger === 'update') {
+        token.lastActivity = Date.now()
+        return token
+      }
+
+      if (!isIdleExpired(token.lastActivity)) {
+        // This request counts as use of the session — refresh the idle clock.
+        token.lastActivity = Date.now()
+      }
+      // Past the ceiling (or missing a timestamp): leave lastActivity stale so
+      // the session stays expired until a fresh sign-in reissues the token.
       return token
     },
     async session({ session, token }) {
+      if (!token.id || isIdleExpired(token.lastActivity)) {
+        // An empty payload is NextAuth's "no session": the client reads it as
+        // unauthenticated and getServerSession() resolves to null.
+        return {} as unknown as Session
+      }
+
       if (session.user) {
         session.user.id = token.id
         session.user.role = token.role
