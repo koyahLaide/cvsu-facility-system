@@ -139,25 +139,6 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="role">I am a</Label>
-            <Select
-              value={selectedRole}
-              onValueChange={(value: 'STUDENT' | 'FACULTY') => {
-                setSelectedRole(value)
-                setValue('role', value)
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select your role" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="STUDENT">Student</SelectItem>
-                <SelectItem value="FACULTY">Staff</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
             <Label htmlFor="name">Full Name</Label>
             <Input
               id="name"
@@ -184,6 +165,42 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
               <p className="text-sm text-destructive">{errors.email.message}</p>
             )}
           </div>
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm leading-none font-medium">Role</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                { value: 'STUDENT', label: 'Student' },
+                { value: 'FACULTY', label: 'Staff' }
+              ] as const).map((option) => {
+                const active = selectedRole === option.value
+                return (
+                  <label
+                    key={option.value}
+                    className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
+                      active
+                        ? 'border-green-700 bg-green-700/10 font-medium'
+                        : 'border-input hover:bg-accent'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="role"
+                      value={option.value}
+                      checked={active}
+                      onChange={() => {
+                        setSelectedRole(option.value)
+                        setValue('role', option.value)
+                      }}
+                      disabled={isLoading}
+                      className="h-4 w-4 accent-green-800"
+                    />
+                    {option.label}
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
 
           {selectedRole === 'STUDENT' && (
             <div className="space-y-2">

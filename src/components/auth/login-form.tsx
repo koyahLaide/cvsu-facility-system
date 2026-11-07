@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Loader2, Eye, EyeOff, Mail, Lock } from 'lucide-react'
 
@@ -21,9 +21,10 @@ type LoginFormData = z.infer<typeof loginSchema>
 
 interface LoginFormProps {
   onToggleForm: () => void
+  onForgotPassword: () => void
 }
 
-export function LoginForm({ onToggleForm }: LoginFormProps) {
+export function LoginForm({ onToggleForm, onForgotPassword }: LoginFormProps) {
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -93,9 +94,9 @@ export function LoginForm({ onToggleForm }: LoginFormProps) {
   return (
     <Card className="w-full gap-4 rounded-none border-0 bg-transparent py-4 shadow-none">
       <CardHeader className="text-center">
-        <CardTitle className="text-xl font-bold">Welcome back</CardTitle>
+        <h1 className="text-xl font-bold">Facility Services</h1>
         <CardDescription>
-          Submit and track facility maintenance requests
+          Report, track and resolve campus facility issues in one place.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -107,7 +108,7 @@ export function LoginForm({ onToggleForm }: LoginFormProps) {
           )}
           
           <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">Login</Label>
             <div className="relative">
               <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -159,6 +160,17 @@ export function LoginForm({ onToggleForm }: LoginFormProps) {
             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Log in
           </Button>
+
+          <div className="text-center">
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0 text-sm text-muted-foreground"
+              onClick={onForgotPassword}
+            >
+              Forgot password?
+            </Button>
+          </div>
 
           <div className="text-center text-sm">
             <span className="text-muted-foreground">Don&apos;t have an account? </span>
