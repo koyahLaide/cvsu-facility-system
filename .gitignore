@@ -65,3 +65,31 @@ cvsu-facility-system.zip
 
 # user uploads
 /upload/
+
+# capstone paper drafts, figures and revisions — the research paper is not part
+# of the application, so keep it out of the repo and out of every deployment.
+/*.pdf
+/docs/*.pdf
+/*-scaled.jpg
+/GSO_logo.png
+/Research-Paper-Draft*.md
+/Chapter3-*.md
+/Defense-Traceability-Matrix.md
+/capstone-draft.txt
+/ch3-draft*.txt
+/ch3-check*/
+/ch3-v*.txt
+/ch3-v4-img/
+/gm-*.txt
+/paper-latest.txt
+/paper-figure-prompts.md
+/methodology-figure-prompts.md
+/proofread-check.txt
+/thesis-ch2-slice.txt
+/comments-and-suggestion-for-GSO-group.txt
+/figure-*.jpg
+/img-check/
+/render-fig*.mjs
+
+# local test logs
+/dev-*.log
