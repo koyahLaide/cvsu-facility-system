@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useSession, signOut } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
 import { LoginForm } from '@/components/auth/login-form'
 import { RegisterForm } from '@/components/auth/register-form'
 import { ForgotPasswordForm } from '@/components/auth/forgot-password-form'
@@ -11,21 +11,8 @@ import { FacultyDashboard } from '@/components/dashboard/faculty-dashboard'
 import { GSODashboard } from '@/components/dashboard/gso-dashboard'
 import { AdminDashboard } from '@/components/dashboard/admin-dashboard'
 import { Chatbot } from '@/components/chat/chatbot'
-import { NotificationBell } from '@/components/notifications/notification-bell'
-import { Button } from '@/components/ui/button'
-import { ThemeToggle } from '@/components/theme-toggle'
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuLabel, 
-  DropdownMenuSeparator, 
-  DropdownMenuTrigger 
-} from '@/components/ui/dropdown-menu'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Logo } from '@/components/layout/logo'
 import { AnimatedHeight } from '@/components/layout/animated-height'
-import { LogOut } from 'lucide-react'
 
 type AuthView = 'login' | 'register' | 'forgot'
 
@@ -79,7 +66,7 @@ export default function Home() {
     )
   }
 
-  // Authenticated - show dashboard based on role
+  // Authenticated - every dashboard renders the shared sidebar shell itself.
   const renderDashboard = () => {
     switch (session.user.role) {
       case 'STUDENT':
@@ -96,65 +83,9 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Top Navigation Bar for authenticated users */}
-      <header className="bg-card border-b sticky top-0 z-20">
-        <div className="container mx-auto px-4 py-2 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <Logo size={32} />
-            <div className="hidden sm:block">
-              <p className="font-semibold text-sm">CvSU Facility Services</p>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-2">
-            <NotificationBell />
-            <ThemeToggle />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback className="bg-primary text-primary-foreground">
-                      {session.user.name?.charAt(0).toUpperCase() || 'U'}
-                    </AvatarFallback>
-                  </Avatar>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="end" forceMount>
-                <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{session.user.name}</p>
-                    <p className="text-xs leading-none text-muted-foreground">
-                      {session.user.email}
-                    </p>
-                    <p className="text-xs leading-none text-muted-foreground mt-1">
-                      Role: {session.user.role}
-                    </p>
-                  </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => signOut({ callbackUrl: '/' })}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  <span>Log out</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </header>
-
-      {/* Dashboard Content */}
+    <>
       {renderDashboard()}
-
-      {/* Chatbot */}
       <Chatbot />
-
-      {/* Footer */}
-      <footer className="border-t bg-card py-4 mt-auto">
-        <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-          <p>© 2026 Cavite State University</p>
-        </div>
-      </footer>
-    </div>
+    </>
   )
 }

@@ -42,6 +42,23 @@ export interface ReportType {
     id: string
     name: string
   } | null
+  personnelAssignments?: Array<{
+    id: string
+    status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+    assignedAt: string | Date
+    personnel: {
+      id: string
+      fullName: string
+      position?: string | null
+      specialization?: string
+    }
+  }>
+  taskSchedules?: Array<{
+    id: string
+    startTime: string | Date
+    endTime: string | Date
+    status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+  }>
   documentUrl?: string | null
   images?: Array<{
     id: string

@@ -1,22 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchAllReports } from '@/lib/fetch-all-reports'
 import { useSession } from 'next-auth/react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
-import { ReportCard } from '@/components/reports/report-card'
-import { ReportDetail } from '@/components/reports/report-detail'
+import { ReportsTable } from '@/components/reports/reports-table'
+import { PriorityBadge, StatusPill } from '@/components/reports/status-pill'
+import { CategorySelect, TicketManageFooter } from '@/components/reports/ticket-actions'
+import { TicketDetailsModal } from '@/components/reports/ticket-details-modal'
+import { StatCard } from '@/components/dashboard/stat-card'
+import { AppShell, type NavItem } from '@/components/layout/app-shell'
 import { PersonnelManagement } from '@/components/personnel/personnel-management'
 import { AnalyticsCharts } from '@/components/dashboard/analytics-charts'
 import {
@@ -27,7 +23,6 @@ import {
   Wrench,
   AlertTriangle,
   Loader2,
-  Search,
   BarChart3,
   TrendingUp,
   History,
@@ -39,16 +34,22 @@ import { Priority } from '@prisma/client'
 import { ReportType } from '@/types/report'
 import { STATUS_META } from '@/lib/report-meta'
 
+const NAV: NavItem[] = [
+  { id: 'overview', label: 'Dashboard', icon: FileText },
+  { id: 'queue', label: 'Queue', icon: Clock },
+  { id: 'active', label: 'Active', icon: Wrench },
+  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { id: 'personnel', label: 'Personnel', icon: UserCog }
+]
+
 export function GSODashboard() {
   const { data: session, status } = useSession()
+  const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState('overview')
   const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [categoryFilter, setCategoryFilter] = useState<string>('all')
 
   // Fetch all reports
-  const { data: reports = [], isLoading, error } = useQuery({
+  const { data: reports = [], isLoading, error, refetch } = useQuery({
     queryKey: ['reports'],
     queryFn: fetchAllReports,
     enabled: !!session?.user,
@@ -82,39 +83,41 @@ export function GSODashboard() {
     r.priority === 'URGENT' && activeStatuses.includes(r.status)
   )
   
-  const resolvedReports = (reports || []).filter((r: ReportType) => r.status === 'RESOLVED')
-
-  // Apply filters
-  let filteredReports = reports || []
-  if (searchQuery) {
-    filteredReports = filteredReports.filter((r: ReportType) =>
-      r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.ticketNumber.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-  }
-  if (statusFilter !== 'all') {
-    filteredReports = filteredReports.filter((r: ReportType) => r.status === statusFilter)
-  }
-  if (categoryFilter !== 'all') {
-    if (categoryFilter === 'UNASSIGNED') {
-      filteredReports = filteredReports.filter((r: ReportType) => !r.category)
-    } else {
-      filteredReports = filteredReports.filter((r: ReportType) => r.category === categoryFilter)
-    }
-  }
-
-  const categories = [
-    { value: 'CARPENTRY', label: 'Carpentry' },
-    { value: 'MASONRY', label: 'Masonry' },
-    { value: 'PLUMBING', label: 'Plumbing' },
-    { value: 'ELECTRICAL', label: 'Electrical' },
-    { value: 'AUXILIARY', label: 'Auxiliary' },
-    { value: 'UNASSIGNED', label: 'Unassigned' },
-  ]
+  // Count CLOSED as resolved too, matching the student card and the analytics
+  // breakdown, so the same word doesn't mean two different numbers.
+  const resolvedReports = (reports || []).filter(
+    (r: ReportType) => r.status === 'RESOLVED' || r.status === 'CLOSED'
+  )
 
   // Handler for viewing report details
   const handleViewReport = (report: ReportType) => {
     setSelectedReport(report)
+  }
+
+  // Category and status update in place so the next action is one click away;
+  // assignment closes the modal because the schedule changes below the fold.
+  // The overview cards read /api/statistics, so ticket changes must invalidate
+  // it too — otherwise "Resolved this month" keeps showing the pre-change count.
+  const refreshAfterChange = () => {
+    refetch()
+    queryClient.invalidateQueries({ queryKey: ['statistics'] })
+  }
+
+  const handleCategoryChanged = (category: string) => {
+    setSelectedReport((current) =>
+      current ? { ...current, category: category as ReportType['category'] } : current
+    )
+    refreshAfterChange()
+  }
+
+  const handleStatusChanged = (status: ReportType['status']) => {
+    setSelectedReport((current) => (current ? { ...current, status } : current))
+    refreshAfterChange()
+  }
+
+  const handleAssigned = () => {
+    setSelectedReport(null)
+    refreshAfterChange()
   }
 
   // Helper function to get status badge styles
@@ -137,78 +140,15 @@ export function GSODashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="bg-card border-b sticky top-0 z-10">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <h1 className="text-2xl font-bold">GSO Dashboard</h1>
-              <p className="text-muted-foreground">
-                General Services Office • {session?.user?.name}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <div className="relative w-full sm:w-48">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-32">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="SUBMITTED">Submitted</SelectItem>
-                  <SelectItem value="UNDER_REVIEW">Under Review</SelectItem>
-                  <SelectItem value="FORWARDED_TO_GSO">Forwarded to GSO</SelectItem>
-                  <SelectItem value="ACKNOWLEDGED">Acknowledged</SelectItem>
-                  <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                  <SelectItem value="RESOLVED">Resolved</SelectItem>
-                  <SelectItem value="REJECTED">Rejected</SelectItem>
-                  <SelectItem value="CLOSED">Closed</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="w-32">
-                  <SelectValue placeholder="Category" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  {categories.map((cat) => (
-                    <SelectItem key={cat.value} value={cat.value}>
-                      {cat.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </div>
-      </header>
+    <AppShell
+      nav={NAV}
+      active={activeTab}
+      onSelect={(id) => setActiveTab(id)}
+      title="GSO Dashboard"
+      subtitle={`General Services Office · ${session?.user?.name ?? 'Staff'}`}
+    >
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
 
-      <main className="container mx-auto px-4 py-6">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="flex w-full overflow-x-auto">
-            <TabsTrigger value="overview" className="flex-1">Overview</TabsTrigger>
-            <TabsTrigger value="queue" className="flex-1">
-              Queue
-              {newReports.length > 0 && (
-                <Badge variant="destructive" className="ml-1 sm:ml-2">{newReports.length}</Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="active" className="flex-1">Active</TabsTrigger>
-            <TabsTrigger value="analytics" className="flex-1">Analytics</TabsTrigger>
-            <TabsTrigger value="personnel" aria-label="Personnel" className="flex-1 min-w-10">
-              <UserCog className="w-4 h-4" />
-              <span className="hidden sm:inline">Personnel</span>
-            </TabsTrigger>
-          </TabsList>
 
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
@@ -245,91 +185,69 @@ export function GSODashboard() {
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>Total Reports</CardDescription>
-                  <CardTitle className="text-3xl">{stats?.totalReports || reports.length}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <FileText className="w-4 h-4 mr-1" />
-                    All time
-                  </div>
-                </CardContent>
-              </Card>
+              <StatCard label="Total Reports" value={stats?.totalReports || reports.length} caption="All time" icon={FileText} loading={isLoading} />
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>Pending Action</CardDescription>
-                  <CardTitle className="text-3xl">{newReports.length}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <ArrowDownToLine className="w-4 h-4 mr-1" />
-                    Needs attention
-                  </div>
-                </CardContent>
-              </Card>
+              <StatCard label="Pending Action" value={newReports.length} caption="Needs attention" icon={ArrowDownToLine} tone="pending" loading={isLoading} />
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>In Progress</CardDescription>
-                  <CardTitle className="text-3xl">{inProgress.length}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <Wrench className="w-4 h-4 mr-1" />
-                    Being worked on
-                  </div>
-                </CardContent>
-              </Card>
+              <StatCard label="In Progress" value={inProgress.length} caption="Being worked on" icon={Wrench} tone="pending" loading={isLoading} />
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>Resolved</CardDescription>
-                  <CardTitle className="text-3xl">{resolvedReports.length}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <CheckCircle className="w-4 h-4 mr-1 text-green-500" />
-                    This month: {stats?.resolvedThisMonth || 0}
-                  </div>
-                </CardContent>
-              </Card>
+              <StatCard
+                label="Resolved"
+                value={resolvedReports.length}
+                caption={`This month: ${stats?.resolvedThisMonth || 0}`}
+                icon={CheckCircle}
+                tone="resolved"
+                loading={isLoading}
+              />
             </div>
 
             {/* Pending Reports List */}
             {newReports.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Clock className="w-5 h-5 text-orange-500" />
-                    Pending Reports
-                  </CardTitle>
-                  <CardDescription>Reports waiting for GSO action</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {newReports.slice(0, 5).map((report: ReportType) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onViewDetails={handleViewReport}
-                      />
-                    ))}
-                    {newReports.length > 5 && (
-                      <div className="text-center pt-2">
-                        <button
-                          onClick={() => setActiveTab('queue')}
-                          className="text-sm text-primary hover:underline"
-                        >
-                          View all {newReports.length} pending reports →
-                        </button>
-                      </div>
-                    )}
+              <div className="rounded-2xl border border-[#e7e8e1] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,16,0.04)] dark:border-white/10 dark:bg-[#262626]">
+                <div className="mb-2 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="flex items-center gap-2 font-semibold text-[#16241a] dark:text-[#ededed]">
+                      <Clock className="h-4 w-4 text-[#b3812a]" />
+                      Pending Reports
+                    </h3>
+                    <p className="text-sm text-[#6a7568] dark:text-[#a1a1a1]">
+                      Reports waiting for GSO action
+                    </p>
                   </div>
-                </CardContent>
-              </Card>
+                  {newReports.length > 5 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('queue')}
+                      className="shrink-0 text-sm font-medium text-[#2f6b3f] hover:underline dark:text-[#8ed49b]"
+                    >
+                      View all {newReports.length}
+                    </button>
+                  )}
+                </div>
+
+                <ul className="divide-y divide-[#eef0e8] dark:divide-white/5">
+                  {newReports.slice(0, 5).map((report: ReportType) => (
+                    <li key={report.id}>
+                      <button
+                        type="button"
+                        onClick={() => handleViewReport(report)}
+                        className="flex w-full items-center gap-2 py-2.5 text-left transition-colors hover:bg-[#fafbf7] dark:hover:bg-white/5"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-[#1d2b1f] dark:text-[#ededed]">
+                            {report.title}
+                          </span>
+                          <span className="mt-0.5 block truncate font-mono text-[11.5px] text-[#8b948a]">
+                            {report.ticketNumber} · {report.department?.code ?? ''}
+                          </span>
+                        </span>
+                        <PriorityBadge priority={report.priority} className="hidden sm:inline-flex" />
+                        <StatusPill status={report.status} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             {/* Reports by Department & Status */}
@@ -394,15 +312,7 @@ export function GSODashboard() {
                     <p className="text-muted-foreground">Queue is empty! Great job!</p>
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    {newReports.map((report: ReportType) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onViewDetails={handleViewReport}
-                      />
-                    ))}
-                  </div>
+                  <ReportsTable reports={newReports} onView={handleViewReport} />
                 )}
               </CardContent>
             </Card>
@@ -426,15 +336,7 @@ export function GSODashboard() {
                     <p className="text-muted-foreground">No active jobs</p>
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    {inProgress.map((report: ReportType) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onViewDetails={handleViewReport}
-                      />
-                    ))}
-                  </div>
+                  <ReportsTable reports={inProgress} onView={handleViewReport} />
                 )}
               </CardContent>
             </Card>
@@ -521,14 +423,26 @@ export function GSODashboard() {
             <PersonnelManagement />
           </TabsContent>
         </Tabs>
-      </main>
 
-      {/* Report Detail Dialog */}
-      <ReportDetail
+      <TicketDetailsModal
         report={selectedReport}
         open={!!selectedReport}
         onOpenChange={(open) => !open && setSelectedReport(null)}
+        categoryControl={
+          selectedReport ? (
+            <CategorySelect report={selectedReport} onSaved={handleCategoryChanged} />
+          ) : undefined
+        }
+        actions={
+          selectedReport ? (
+            <TicketManageFooter
+              report={selectedReport}
+              onStatusChanged={handleStatusChanged}
+              onAssigned={handleAssigned}
+            />
+          ) : undefined
+        }
       />
-    </div>
+    </AppShell>
   )
 }

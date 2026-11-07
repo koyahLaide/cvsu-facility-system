@@ -27,18 +27,21 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { ReportCard } from '@/components/reports/report-card'
-import { ReportDetail } from '@/components/reports/report-detail'
+import { ReportsTable } from '@/components/reports/reports-table'
+import { TicketDetailsModal } from '@/components/reports/ticket-details-modal'
+import { CategorySelect, TicketManageFooter } from '@/components/reports/ticket-actions'
+import { StatCard } from '@/components/dashboard/stat-card'
+import { AppShell, type NavItem } from '@/components/layout/app-shell'
 import { PersonnelManagement } from '@/components/personnel/personnel-management'
 import { AnalyticsCharts } from '@/components/dashboard/analytics-charts'
 import { AuditLogPanel } from '@/components/dashboard/audit-log'
 import {
   Building2,
+  CheckCircle2,
   FileText,
   Settings,
   BarChart3,
   Loader2,
-  Search,
   Plus,
   Users,
   UserCog,
@@ -74,13 +77,22 @@ const ROLE_LABELS: Record<UserAccount['role'], string> = {
   ADMIN: 'GSO Admin'
 }
 
+const NAV: NavItem[] = [
+  { id: 'overview', label: 'Dashboard', icon: BarChart3 },
+  { id: 'reports', label: 'Reports', icon: FileText },
+  { id: 'departments', label: 'Colleges', icon: Building2 },
+  { id: 'users', label: 'Users', icon: Users },
+  { id: 'personnel', label: 'Personnel', icon: UserCog },
+  { id: 'audit', label: 'Audit Log', icon: History },
+  { id: 'settings', label: 'Settings', icon: Settings }
+]
+
 export function AdminDashboard() {
   const { data: session, status } = useSession()
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const [activeTab, setActiveTab] = useState('overview')
   const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
   const [isAddDeptOpen, setIsAddDeptOpen] = useState(false)
   const [isAddUserOpen, setIsAddUserOpen] = useState(false)
   const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'GSO_STAFF' as 'GSO_STAFF' | 'ADMIN' })
@@ -93,7 +105,7 @@ export function AdminDashboard() {
   })
 
   // Fetch all reports
-  const { data: reports = [], isLoading } = useQuery<ReportType[]>({
+  const { data: reports = [], isLoading, refetch } = useQuery<ReportType[]>({
     queryKey: ['reports'],
     queryFn: () => fetchAllReports().catch(() => []),
     enabled: !!session?.user
@@ -257,127 +269,80 @@ export function AdminDashboard() {
     setSelectedReport(report)
   }
 
-  const filteredReports = searchQuery
-    ? (reports || []).filter((r: ReportType) =>
-        r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.ticketNumber.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : (reports || [])
+  // Category and status update in place so the next action is one click away;
+  // assignment closes the modal because the schedule changes below the fold.
+  // The overview cards read /api/statistics, so ticket changes must invalidate
+  // it too — otherwise "Resolved this month" keeps showing the pre-change count.
+  const refreshAfterChange = () => {
+    refetch()
+    queryClient.invalidateQueries({ queryKey: ['statistics'] })
+  }
+
+  const handleCategoryChanged = (category: string) => {
+    setSelectedReport((current) =>
+      current ? { ...current, category: category as ReportType['category'] } : current
+    )
+    refreshAfterChange()
+  }
+
+  const handleStatusChanged = (status: ReportType['status']) => {
+    setSelectedReport((current) => (current ? { ...current, status } : current))
+    refreshAfterChange()
+  }
+
+  const handleAssigned = () => {
+    setSelectedReport(null)
+    refreshAfterChange()
+  }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="bg-card border-b sticky top-0 z-10">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-              <p className="text-muted-foreground">
-                System Administrator • {session?.user?.name}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <div className="relative w-48">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search reports..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+    <AppShell
+      nav={NAV}
+      active={activeTab}
+      onSelect={(id) => setActiveTab(id)}
+      title="Admin Dashboard"
+      subtitle={`System Administrator · ${session?.user?.name ?? 'Admin'}`}
+    >
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
 
-      <main className="container mx-auto px-4 py-6">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="flex w-full overflow-x-auto">
-            <TabsTrigger value="overview" aria-label="Overview" className="flex-1 min-w-10">
-              <BarChart3 className="w-4 h-4 lg:mr-1" />
-              <span className="hidden lg:inline">Overview</span>
-            </TabsTrigger>
-            <TabsTrigger value="reports" aria-label="Reports" className="flex-1 min-w-10">
-              <FileText className="w-4 h-4 lg:mr-1" />
-              <span className="hidden lg:inline">Reports</span>
-            </TabsTrigger>
-            <TabsTrigger value="departments" aria-label="Colleges" className="flex-1 min-w-10">
-              <Building2 className="w-4 h-4 lg:mr-1" />
-              <span className="hidden lg:inline">Colleges</span>
-            </TabsTrigger>
-            <TabsTrigger value="users" aria-label="Users" className="flex-1 min-w-10">
-              <Users className="w-4 h-4 lg:mr-1" />
-              <span className="hidden lg:inline">Users</span>
-            </TabsTrigger>
-            <TabsTrigger value="personnel" aria-label="Personnel" className="flex-1 min-w-10">
-              <UserCog className="w-4 h-4 lg:mr-1" />
-              <span className="hidden lg:inline">Personnel</span>
-            </TabsTrigger>
-            <TabsTrigger value="audit" aria-label="Audit Log" className="flex-1 min-w-10">
-              <History className="w-4 h-4 lg:mr-1" />
-              <span className="hidden lg:inline">Audit Log</span>
-            </TabsTrigger>
-            <TabsTrigger value="settings" aria-label="Settings" className="flex-1 min-w-10">
-              <Settings className="w-4 h-4 lg:mr-1" />
-              <span className="hidden lg:inline">Settings</span>
-            </TabsTrigger>
-          </TabsList>
 
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>Total Reports</CardDescription>
-                  <CardTitle className="text-3xl">{stats?.totalReports || 0}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <FileText className="w-4 h-4 mr-1" />
-                    All time
-                  </div>
-                </CardContent>
-              </Card>
+              <StatCard
+                label="Total Reports"
+                value={stats?.totalReports || 0}
+                caption="All time"
+                icon={FileText}
+                loading={isLoading}
+              />
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>Colleges</CardDescription>
-                  <CardTitle className="text-3xl">{departments.length}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <Building2 className="w-4 h-4 mr-1" />
-                    Active
-                  </div>
-                </CardContent>
-              </Card>
+              <StatCard
+                label="Colleges"
+                value={departments.length}
+                caption="Active"
+                icon={Building2}
+                loading={isLoading}
+              />
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>This Week</CardDescription>
-                  <CardTitle className="text-3xl">{stats?.recentReports || 0}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <BarChart3 className="w-4 h-4 mr-1" />
-                    New reports
-                  </div>
-                </CardContent>
-              </Card>
+              <StatCard
+                label="This Week"
+                value={stats?.recentReports || 0}
+                caption="New reports"
+                icon={BarChart3}
+                tone="pending"
+                loading={isLoading}
+              />
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>Resolved</CardDescription>
-                  <CardTitle className="text-3xl">{stats?.resolvedThisMonth || 0}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    This month
-                  </div>
-                </CardContent>
-              </Card>
+              <StatCard
+                label="Resolved"
+                value={stats?.resolvedThisMonth || 0}
+                caption="This month"
+                icon={CheckCircle2}
+                tone="resolved"
+                loading={isLoading}
+              />
             </div>
 
             {/* Charts */}
@@ -392,34 +357,7 @@ export function AdminDashboard() {
 
           {/* Reports Tab */}
           <TabsContent value="reports" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>All Reports</CardTitle>
-                <CardDescription>View and manage all maintenance requests</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-                  </div>
-                ) : filteredReports.length === 0 ? (
-                  <div className="text-center py-8">
-                    <FileText className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">No reports found</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {(filteredReports || []).map((report: ReportType) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onViewDetails={handleViewReport}
-                      />
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <ReportsTable reports={reports} onView={handleViewReport} />
           </TabsContent>
 
           {/* Departments Tab */}
@@ -763,14 +701,26 @@ export function AdminDashboard() {
             </Card>
           </TabsContent>
         </Tabs>
-      </main>
 
-      {/* Report Detail Dialog */}
-      <ReportDetail
+      <TicketDetailsModal
         report={selectedReport}
         open={!!selectedReport}
         onOpenChange={(open) => !open && setSelectedReport(null)}
+        categoryControl={
+          selectedReport ? (
+            <CategorySelect report={selectedReport} onSaved={handleCategoryChanged} />
+          ) : undefined
+        }
+        actions={
+          selectedReport ? (
+            <TicketManageFooter
+              report={selectedReport}
+              onStatusChanged={handleStatusChanged}
+              onAssigned={handleAssigned}
+            />
+          ) : undefined
+        }
       />
-    </div>
+    </AppShell>
   )
 }

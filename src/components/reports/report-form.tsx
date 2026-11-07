@@ -191,10 +191,10 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
   }
 
   const priorities = [
-    { value: 'LOW', label: 'Low', color: 'text-gray-500' },
-    { value: 'MEDIUM', label: 'Medium', color: 'text-yellow-500' },
-    { value: 'HIGH', label: 'High', color: 'text-orange-500' },
-    { value: 'URGENT', label: 'Urgent', color: 'text-red-500' }
+    { value: 'LOW', label: 'Low', color: 'text-gray-600 font-semibold' },
+    { value: 'MEDIUM', label: 'Medium', color: 'text-amber-600 font-semibold' },
+    { value: 'HIGH', label: 'High', color: 'text-orange-600 font-semibold' },
+    { value: 'URGENT', label: 'Urgent', color: 'text-red-600 font-semibold' }
   ]
 
   const onSubmit = (data: ReportFormData) => {
@@ -306,7 +306,7 @@ export function ReportForm({ onSuccess }: ReportFormProps) {
               onValueChange={(value) => setValue('priority', value as Priority)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Select priority" />
+                <SelectValue placeholder="Select priority" className="font-semibold" />
               </SelectTrigger>
               <SelectContent>
                 {priorities.map((pri) => (

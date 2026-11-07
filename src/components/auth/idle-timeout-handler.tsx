@@ -126,7 +126,10 @@ export function IdleTimeoutHandler() {
 
       if (elapsed >= totalTimeout) {
         clearStoredActivity()
-        signOut({ callbackUrl: '/' })
+        // Absolute origin: NextAuth otherwise resolves '/' against
+        // NEXTAUTH_URL, which can point at a different deployment than the
+        // one being used (local dev would land on the live site).
+        signOut({ callbackUrl: `${window.location.origin}/` })
         return
       }
 

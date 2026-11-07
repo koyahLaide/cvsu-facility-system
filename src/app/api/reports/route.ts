@@ -112,6 +112,21 @@ export async function GET(request: NextRequest) {
           assignedTo: {
             select: { id: true, name: true }
           },
+          personnelAssignments: {
+            select: {
+              id: true,
+              status: true,
+              assignedAt: true,
+              personnel: {
+                select: { id: true, fullName: true, position: true, specialization: true }
+              }
+            },
+            orderBy: { assignedAt: 'desc' }
+          },
+          taskSchedules: {
+            select: { id: true, startTime: true, endTime: true, status: true },
+            orderBy: { startTime: 'asc' }
+          },
           images: true,
           feedback: { select: { id: true, rating: true, responseTime: true, serviceQuality: true, comment: true, createdAt: true } },
           statusHistory: {

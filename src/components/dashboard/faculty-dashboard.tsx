@@ -1,282 +1,222 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchAllReports } from '@/lib/fetch-all-reports'
 import { useSession } from 'next-auth/react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import { ReportCard } from '@/components/reports/report-card'
-import { ReportDetail } from '@/components/reports/report-detail'
-import { FileText, Clock, CheckCircle, ArrowRightCircle, Loader2, Search } from 'lucide-react'
-import { ReportType } from '@/types/report'
+import {
+  ArrowRightCircle,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Inbox,
+  LayoutDashboard,
+  Loader2
+} from 'lucide-react'
+import { AppShell, type NavItem } from '@/components/layout/app-shell'
+import { StatCard } from '@/components/dashboard/stat-card'
+import { ReportsTable } from '@/components/reports/reports-table'
+import { TicketDetailsModal } from '@/components/reports/ticket-details-modal'
+import { StatusPill } from '@/components/reports/status-pill'
+import { fetchAllReports } from '@/lib/fetch-all-reports'
+import type { ReportType } from '@/types/report'
+
+type Section = 'dashboard' | 'new' | 'pending' | 'forwarded'
+
+const NAV: NavItem[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'new', label: 'New', icon: Inbox },
+  { id: 'pending', label: 'Pending', icon: Clock },
+  { id: 'forwarded', label: 'Forwarded', icon: ArrowRightCircle }
+]
+
+function Empty({ message }: { message: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#dfe3d6] bg-white/60 px-6 py-16 text-center dark:border-white/10 dark:bg-white/5">
+      <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#eaf2df] dark:bg-white/10">
+        <CheckCircle2 className="h-6 w-6 text-[#4d7a45]" />
+      </span>
+      <p className="font-medium text-[#1d2b1f] dark:text-[#ededed]">{message}</p>
+    </div>
+  )
+}
 
 export function FacultyDashboard() {
   const { data: session } = useSession()
-  const [activeTab, setActiveTab] = useState('overview')
-  const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
+  const [section, setSection] = useState<Section>('dashboard')
+  const [selected, setSelected] = useState<ReportType | null>(null)
 
-  // Fetch department reports
   const { data: reports = [], isLoading } = useQuery({
     queryKey: ['reports'],
-    queryFn: fetchAllReports
+    queryFn: fetchAllReports,
+    enabled: !!session?.user
   })
 
-  // Fetch statistics
-  const { data: stats } = useQuery({
-    queryKey: ['statistics'],
-    queryFn: async () => {
-      const response = await fetch('/api/statistics')
-      return response.json()
-    }
-  })
+  const list = reports as ReportType[]
 
-  // Filter reports
-  const newReports = reports.filter((r: ReportType) => r.status === 'SUBMITTED')
-  const underReview = reports.filter((r: ReportType) => r.status === 'UNDER_REVIEW')
-  const forwardedToGSO = reports.filter((r: ReportType) => r.status === 'FORWARDED_TO_GSO')
-  const resolvedReports = reports.filter((r: ReportType) => r.status === 'RESOLVED')
+  const totals = useMemo(
+    () => ({
+      total: list.length,
+      new: list.filter((report) => report.status === 'SUBMITTED').length,
+      pending: list.filter((report) => report.status === 'UNDER_REVIEW').length,
+      forwarded: list.filter((report) => report.status === 'FORWARDED_TO_GSO').length,
+      resolved: list.filter((report) => report.status === 'RESOLVED').length
+    }),
+    [list]
+  )
 
-  const filteredReports = searchQuery
-    ? reports.filter((r: ReportType) =>
-        r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.ticketNumber.toLowerCase().includes(searchQuery.toLowerCase())
+  const recent = useMemo(
+    () =>
+      [...list]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 5),
+    [list]
+  )
+
+  const heading = (title: string, description: string) => (
+    <div className="mb-5">
+      <h2 className="text-[22px] font-bold tracking-tight text-[#16241a] dark:text-[#ededed]">
+        {title}
+      </h2>
+      <p className="text-sm text-[#6a7568] dark:text-[#a1a1a1]">{description}</p>
+    </div>
+  )
+
+  const sectionContent = () => {
+    if (section === 'new') {
+      return (
+        <>
+          {heading('New Reports', 'Reports waiting for your review')}
+          <ReportsTable
+            reports={list}
+            statusFilter="SUBMITTED"
+            onView={setSelected}
+            emptyState={<Empty message="All caught up — no new reports." />}
+          />
+        </>
       )
-    : reports
+    }
+
+    if (section === 'pending') {
+      return (
+        <>
+          {heading('Under Review', 'Reports currently being reviewed')}
+          <ReportsTable
+            reports={list}
+            statusFilter="UNDER_REVIEW"
+            onView={setSelected}
+            emptyState={<Empty message="No reports under review." />}
+          />
+        </>
+      )
+    }
+
+    if (section === 'forwarded') {
+      return (
+        <>
+          {heading('Forwarded to GSO', 'Reports sent to the General Services Office')}
+          <ReportsTable
+            reports={list}
+            statusFilter="FORWARDED_TO_GSO"
+            onView={setSelected}
+            emptyState={<Empty message="Nothing forwarded to GSO yet." />}
+          />
+        </>
+      )
+    }
+
+    return (
+      <>
+        {heading('Overview', 'Requests filed from your college')}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Total Reports"
+            value={totals.total}
+            caption="In your college"
+            icon={FileText}
+          />
+          <StatCard label="New" value={totals.new} caption="Awaiting review" icon={Inbox} tone="pending" />
+          <StatCard
+            label="Forwarded"
+            value={totals.forwarded}
+            caption="Sent to GSO"
+            icon={ArrowRightCircle}
+            tone="pending"
+          />
+          <StatCard
+            label="Resolved"
+            value={totals.resolved}
+            caption="Completed"
+            icon={CheckCircle2}
+            tone="resolved"
+          />
+        </div>
+
+        <div className="mt-6 rounded-2xl border border-[#e7e8e1] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,16,0.04)] dark:border-white/10 dark:bg-[#262626]">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="font-semibold text-[#16241a] dark:text-[#ededed]">Recent reports</h3>
+            <button
+              type="button"
+              onClick={() => setSection('new')}
+              className="text-sm font-medium text-[#2f6b3f] hover:underline dark:text-[#8ed49b]"
+            >
+              View new
+            </button>
+          </div>
+
+          {recent.length === 0 ? (
+            <p className="py-6 text-sm text-[#6a7568] dark:text-[#a1a1a1]">
+              No reports have been filed from your college yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#eef0e8] dark:divide-white/5">
+              {recent.map((report) => (
+                <li key={report.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(report)}
+                    className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-[#fafbf7] dark:hover:bg-white/5"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-[#1d2b1f] dark:text-[#ededed]">
+                        {report.title}
+                      </span>
+                      <span className="mt-0.5 block font-mono text-[11.5px] text-[#8b948a]">
+                        {report.ticketNumber} · {report.department?.code ?? ''}
+                      </span>
+                    </span>
+                    <StatusPill status={report.status} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </>
+    )
+  }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="bg-card border-b sticky top-0 z-10">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <h1 className="text-2xl font-bold">Professor Dashboard</h1>
-              <p className="text-muted-foreground">
-                {session?.user?.name} • {session?.user?.departmentId ? 'College Reports' : 'All Reports'}
-              </p>
-            </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search reports..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-          </div>
+    <AppShell
+      nav={NAV}
+      active={section}
+      onSelect={(id) => setSection(id as Section)}
+      title="Professor Dashboard"
+      subtitle={`${session?.user?.name ?? 'Faculty'} · College reports`}
+    >
+      {isLoading ? (
+        <div className="flex justify-center py-16">
+          <Loader2 className="h-7 w-7 animate-spin text-[#8b948a]" />
         </div>
-      </header>
+      ) : (
+        sectionContent()
+      )}
 
-      <main className="container mx-auto px-4 py-6">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="flex w-full overflow-x-auto">
-            <TabsTrigger value="overview" className="flex-1">Overview</TabsTrigger>
-            <TabsTrigger value="new" className="flex-1">
-              New
-              {newReports.length > 0 && (
-                <Badge variant="destructive" className="ml-1 sm:ml-2">{newReports.length}</Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="pending" className="flex-1">Pending</TabsTrigger>
-            <TabsTrigger value="forwarded" className="flex-1">Forwarded</TabsTrigger>
-          </TabsList>
-
-          {/* Overview Tab */}
-          <TabsContent value="overview" className="space-y-6">
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>Total Reports</CardDescription>
-                  <CardTitle className="text-3xl">{stats?.departmentReports || reports.length}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <FileText className="w-4 h-4 mr-1" />
-                    In your college
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>New Reports</CardDescription>
-                  <CardTitle className="text-3xl">{newReports.length}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <Clock className="w-4 h-4 mr-1" />
-                    Awaiting review
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>Forwarded</CardDescription>
-                  <CardTitle className="text-3xl">{forwardedToGSO.length}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <ArrowRightCircle className="w-4 h-4 mr-1" />
-                    Sent to GSO
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription>Resolved</CardDescription>
-                  <CardTitle className="text-3xl">{resolvedReports.length}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <CheckCircle className="w-4 h-4 mr-1 text-green-500" />
-                    Completed
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Recent Reports */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Reports</CardTitle>
-                <CardDescription>Latest maintenance requests from your college</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-                  </div>
-                ) : reports.length === 0 ? (
-                  <div className="text-center py-8">
-                    <FileText className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">No reports in your college</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {filteredReports.slice(0, 5).map((report: ReportType) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onViewDetails={setSelectedReport}
-                      />
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* New Reports Tab */}
-          <TabsContent value="new" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>New Reports</CardTitle>
-                <CardDescription>Reports waiting for your review</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-                  </div>
-                ) : newReports.length === 0 ? (
-                  <div className="text-center py-8">
-                    <CheckCircle className="w-12 h-12 mx-auto text-green-500 mb-4" />
-                    <p className="text-muted-foreground">All caught up! No new reports.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {newReports.map((report: ReportType) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onViewDetails={setSelectedReport}
-                      />
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Pending Tab */}
-          <TabsContent value="pending" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Under Review</CardTitle>
-                <CardDescription>Reports currently being reviewed</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-                  </div>
-                ) : underReview.length === 0 ? (
-                  <div className="text-center py-8">
-                    <p className="text-muted-foreground">No reports under review</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {underReview.map((report: ReportType) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onViewDetails={setSelectedReport}
-                      />
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Forwarded Tab */}
-          <TabsContent value="forwarded" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Forwarded to GSO</CardTitle>
-                <CardDescription>Reports sent to General Services Office</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-                  </div>
-                ) : forwardedToGSO.length === 0 ? (
-                  <div className="text-center py-8">
-                    <p className="text-muted-foreground">No reports forwarded to GSO</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {forwardedToGSO.map((report: ReportType) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onViewDetails={setSelectedReport}
-                      />
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </main>
-
-      {/* Report Detail Dialog */}
-      <ReportDetail
-        report={selectedReport}
-        open={!!selectedReport}
-        onOpenChange={(open) => !open && setSelectedReport(null)}
+      <TicketDetailsModal
+        report={selected}
+        open={!!selected}
+        onOpenChange={(open) => !open && setSelected(null)}
       />
-    </div>
+    </AppShell>
   )
 }
