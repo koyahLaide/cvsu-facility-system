@@ -126,10 +126,12 @@ export function IdleTimeoutHandler() {
 
       if (elapsed >= totalTimeout) {
         clearStoredActivity()
-        // Absolute origin: NextAuth otherwise resolves '/' against
-        // NEXTAUTH_URL, which can point at a different deployment than the
-        // one being used (local dev would land on the live site).
-        signOut({ callbackUrl: `${window.location.origin}/` })
+        // NextAuth resolves its redirect against NEXTAUTH_URL, which can point
+        // at a different deployment than the one being used, so sign out
+        // without redirect and move this tab ourselves.
+        void signOut({ redirect: false }).then(() => {
+          window.location.href = '/'
+        })
         return
       }
 
@@ -173,9 +175,9 @@ export function IdleTimeoutHandler() {
         <AlertDialogHeader>
           <AlertDialogTitle>Are you still there?</AlertDialogTitle>
           <AlertDialogDescription>
-            You&apos;ve been inactive for a while. For your security, you&apos;ll be signed
-            out in {secondsLeft} second{secondsLeft === 1 ? '' : 's'} unless you confirm
-            you&apos;re still here.
+            {`You've been inactive for a while. For your security, you'll be signed out in ${secondsLeft} second${
+              secondsLeft === 1 ? '' : 's'
+            } unless you confirm you're still here.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

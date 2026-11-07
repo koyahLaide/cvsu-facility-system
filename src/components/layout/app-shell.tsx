@@ -193,11 +193,13 @@ export function AppShell({ nav, active, onSelect, title, subtitle, children }: A
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={() =>
-                      // Stay on the origin the user is actually on; a bare '/'
-                      // is resolved against NEXTAUTH_URL instead.
-                      signOut({ callbackUrl: `${window.location.origin}/` })
-                    }
+                    onClick={async () => {
+                      // NextAuth resolves its redirect against NEXTAUTH_URL,
+                      // which can point at another deployment, so move the tab
+                      // ourselves instead of accepting its URL.
+                      await signOut({ redirect: false })
+                      window.location.href = '/'
+                    }}
                   >
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Log out</span>
