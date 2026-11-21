@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
+import { Toaster } from "@/components/ui/sonner";
 import { Providers } from "./providers";
 
 const geistSans = Geist({
@@ -43,7 +43,14 @@ export default function RootLayout({
       >
         <Providers>
           {children}
-          <Toaster />
+          {/* Sonner is the app's only toast surface: it renders the stalled-report
+              reminder pop-up and every success/error toast. */}
+          <Toaster
+            position="top-right"
+            offset="4.5rem"
+            richColors
+            closeButton
+          />
         </Providers>
       </body>
     </html>

@@ -6,6 +6,22 @@ import { isFaculty, isGSOOrAdmin } from '@/lib/permissions'
 import { logAudit } from '@/lib/audit'
 import { ReportStatus } from '@prisma/client'
 
+// Readable wording for notifications — a reporter should see "acknowledged",
+// not the raw enum that used to leak into the bell as "ACKNOWLEDGED".
+const STATUS_LABEL: Record<string, string> = {
+  SUBMITTED: 'Submitted',
+  UNDER_REVIEW: 'Under review',
+  FORWARDED_TO_GSO: 'Forwarded to GSO',
+  ACKNOWLEDGED: 'Acknowledged',
+  IN_PROGRESS: 'In progress',
+  RESOLVED: 'Resolved',
+  REJECTED: 'Rejected',
+  CLOSED: 'Closed'
+}
+
+const statusLabel = (status: string) =>
+  STATUS_LABEL[status] ?? status.replace(/_/g, ' ').toLowerCase()
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -116,12 +132,21 @@ export async function PUT(
       reportId: id
     })
 
+    // The report just moved, so any "still waiting" reminders for it are
+    // obsolete. Removing them (rather than marking them read) also lets the
+    // report earn a fresh 1h reminder if it stalls again later.
+    await prisma.notification.deleteMany({
+      where: { reportId: id, type: { startsWith: 'STALE' } }
+    })
+
     // Create notification for reporter if not anonymous
     if (currentReport.reporterId) {
       await prisma.notification.create({
         data: {
-          title: 'Report Status Updated',
-          message: `Your report "${currentReport.title}" status has been updated to ${status}.`,
+          title: `Report ${statusLabel(status).toLowerCase()}`,
+          message: `${currentReport.ticketNumber} “${currentReport.title}” — ${statusLabel(
+            status
+          ).toLowerCase()}${notes ? `: ${notes}` : ''}.`,
           type: 'REPORT_UPDATE',
           userId: currentReport.reporterId,
           reportId: id

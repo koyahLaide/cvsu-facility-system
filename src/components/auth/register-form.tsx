@@ -171,7 +171,7 @@ export function RegisterForm({ onToggleForm }: RegisterFormProps) {
             <div className="grid grid-cols-2 gap-2">
               {([
                 { value: 'STUDENT', label: 'Student' },
-                { value: 'FACULTY', label: 'Staff' }
+                { value: 'FACULTY', label: 'Faculty' }
               ] as const).map((option) => {
                 const active = selectedRole === option.value
                 return (

@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Loader2, UserCog, Clock, AlertTriangle } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import { format } from 'date-fns'
 import { SPECIALIZATION_META, getCategoryMeta } from '@/lib/report-meta'
 
@@ -80,7 +80,6 @@ export function AssignPersonnelDialog({
 }: AssignPersonnelDialogProps) {
   const { data: session } = useSession()
   const queryClient = useQueryClient()
-  const { toast } = useToast()
 
   const today = toInputDate(new Date())
 
@@ -134,11 +133,11 @@ export function AssignPersonnelDialog({
       queryClient.invalidateQueries({ queryKey: ['personnel'] })
       queryClient.invalidateQueries({ queryKey: ['personnel-schedule'] })
       queryClient.invalidateQueries({ queryKey: ['reports'] })
-      toast({ title: 'Success', description: 'Personnel assigned successfully' })
+      toast.success('Success', { description: 'Personnel assigned successfully' })
       onOpenChange(false)
     },
     onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+      toast.error('Error', { description: error.message })
     }
   })
 

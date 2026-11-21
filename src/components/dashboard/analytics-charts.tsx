@@ -26,7 +26,7 @@ import {
 import { STATUS_META, CATEGORY_META, UNCATEGORIZED_META } from '@/lib/report-meta'
 import { CHART_GREEN, CHART_BLUE, CHART_GOOD, CHART_GRID, CHART_MUTED } from '@/lib/chart-palette'
 import { downloadAnalyticsPdf } from '@/lib/pdf-export'
-import { useToast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import { FileText, CheckCircle2, Activity, Clock, Download, Loader2, type LucideIcon } from 'lucide-react'
 import type { ReportStatus, Category } from '@prisma/client'
 
@@ -49,7 +49,6 @@ interface AnalyticsChartsProps {
 export function AnalyticsCharts({ statistics, showStatTiles = true }: AnalyticsChartsProps) {
   const { resolvedTheme } = useTheme()
   const { data: session } = useSession()
-  const { toast } = useToast()
   const chartsRef = useRef<HTMLDivElement>(null)
   const [isExporting, setIsExporting] = useState(false)
   const isDark = resolvedTheme === 'dark'
@@ -105,10 +104,8 @@ export function AnalyticsCharts({ statistics, showStatTiles = true }: AnalyticsC
       })
     } catch (error) {
       console.error('Failed to export analytics PDF:', error)
-      toast({
-        title: 'Export failed',
-        description: 'Could not generate the PDF. Please try again.',
-        variant: 'destructive'
+      toast.error('Export failed', {
+        description: 'Could not generate the PDF. Please try again.'
       })
     } finally {
       setIsExporting(false)

@@ -314,7 +314,7 @@ export async function PATCH(
         })
       }
 
-      let resolvedReport: { reporterId: string | null; title: string } | null = null
+      let resolvedReport: { reporterId: string | null; title: string; ticketNumber: string } | null = null
 
       if (data.action === 'complete') {
         const report = await tx.report.findUnique({ where: { id: reportId } })
@@ -333,7 +333,11 @@ export async function PATCH(
               }
             }
           })
-          resolvedReport = { reporterId: report.reporterId, title: report.title }
+          resolvedReport = {
+            reporterId: report.reporterId,
+            title: report.title,
+            ticketNumber: report.ticketNumber
+          }
         }
       } else {
         await tx.statusHistory.create({
@@ -355,8 +359,8 @@ export async function PATCH(
     if (resolvedReport?.reporterId) {
       await prisma.notification.create({
         data: {
-          title: 'Report Status Updated',
-          message: `Your report "${resolvedReport.title}" status has been updated to RESOLVED.`,
+          title: 'Report resolved',
+          message: `${resolvedReport.ticketNumber} “${resolvedReport.title}” has been resolved.`,
           type: 'REPORT_UPDATE',
           userId: resolvedReport.reporterId,
           reportId

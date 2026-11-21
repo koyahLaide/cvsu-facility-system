@@ -22,7 +22,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { PriorityBadge } from '@/components/reports/status-pill'
-import { useToast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import type { ReportStatus, ReportType } from '@/types/report'
 
 // Radix Select cannot use an empty string as an item value.
@@ -60,7 +60,6 @@ export function CategorySelect({
   report: ReportType
   onSaved: (category: string) => void
 }) {
-  const { toast } = useToast()
   const [saving, setSaving] = useState(false)
   const [value, setValue] = useState(report.category ?? '')
 
@@ -78,17 +77,14 @@ export function CategorySelect({
       const payload = await response.json().catch(() => null)
       if (!response.ok) throw new Error(errorMessage(payload, 'Could not update the category'))
 
-      toast({
-        title: 'Category set',
+      toast.success('Category set', {
         description: `${report.ticketNumber} is now ${CATEGORY_OPTIONS.find((c) => c.value === next)?.label ?? next}.`
       })
       onSaved(next)
     } catch (error) {
       setValue(report.category ?? '')
-      toast({
-        title: 'Category not saved',
-        description: error instanceof Error ? error.message : 'Please try again.',
-        variant: 'destructive'
+      toast.error('Category not saved', {
+        description: error instanceof Error ? error.message : 'Please try again.'
       })
     } finally {
       setSaving(false)
@@ -131,7 +127,6 @@ export function TicketManageFooter({
   onStatusChanged: (status: ReportStatus) => void
   onAssigned: () => void
 }) {
-  const { toast } = useToast()
   const [busy, setBusy] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
 
@@ -151,16 +146,13 @@ export function TicketManageFooter({
       if (!response.ok) {
         throw new Error(errorMessage(payload, 'Could not update the status'))
       }
-      toast({
-        title: `Moved to ${next.status.replace(/_/g, ' ').toLowerCase()}`,
+      toast.success(`Moved to ${next.status.replace(/_/g, ' ').toLowerCase()}`, {
         description: report.ticketNumber
       })
       onStatusChanged(next.status)
     } catch (error) {
-      toast({
-        title: 'Status not updated',
-        description: error instanceof Error ? error.message : 'Please try again.',
-        variant: 'destructive'
+      toast.error('Status not updated', {
+        description: error instanceof Error ? error.message : 'Please try again.'
       })
     } finally {
       setBusy(false)
@@ -226,7 +218,6 @@ function AssignPersonnelDialog({
   onOpenChange: (open: boolean) => void
   onSaved: () => void
 }) {
-  const { toast } = useToast()
   const [saving, setSaving] = useState(false)
   const [personnelId, setPersonnelId] = useState('')
   const [startTime, setStartTime] = useState(() => {
@@ -275,14 +266,12 @@ function AssignPersonnelDialog({
         throw new Error(errorMessage(payload, 'Could not assign this worker'))
       }
 
-      toast({ title: 'Personnel assigned', description: report.ticketNumber })
+      toast.success('Personnel assigned', { description: report.ticketNumber })
       onOpenChange(false)
       onSaved()
     } catch (error) {
-      toast({
-        title: 'Assignment failed',
-        description: error instanceof Error ? error.message : 'Please try again.',
-        variant: 'destructive'
+      toast.error('Assignment failed', {
+        description: error instanceof Error ? error.message : 'Please try again.'
       })
     } finally {
       setSaving(false)

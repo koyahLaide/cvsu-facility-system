@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { UserCog, User, Calendar, Clock, Phone, Loader2 } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import { format } from 'date-fns'
 import { AssignPersonnelDialog } from '@/components/personnel/assign-personnel-dialog'
 
@@ -63,7 +63,6 @@ export function PersonnelAssignment({
 }: PersonnelAssignmentProps) {
   const { data: session } = useSession()
   const queryClient = useQueryClient()
-  const { toast } = useToast()
 
   const [assignDialogOpen, setAssignDialogOpen] = useState(false)
   const [dialogKey, setDialogKey] = useState(0)
@@ -95,10 +94,10 @@ export function PersonnelAssignment({
       queryClient.invalidateQueries({ queryKey: ['personnel'] })
       queryClient.invalidateQueries({ queryKey: ['personnel-schedule'] })
       queryClient.invalidateQueries({ queryKey: ['reports'] })
-      toast({ title: 'Success', description: 'Task updated successfully' })
+      toast.success('Success', { description: 'Task updated successfully' })
     },
     onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+      toast.error('Error', { description: error.message })
     }
   })
 

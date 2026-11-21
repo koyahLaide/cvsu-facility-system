@@ -47,7 +47,7 @@ import {
   UserCog,
   History
 } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import { ReportType } from '@/types/report'
 
 interface Department {
@@ -72,7 +72,7 @@ interface UserAccount {
 
 const ROLE_LABELS: Record<UserAccount['role'], string> = {
   STUDENT: 'Student',
-  FACULTY: 'Staff',
+  FACULTY: 'Faculty',
   GSO_STAFF: 'GSO Personnel',
   ADMIN: 'GSO Admin'
 }
@@ -90,7 +90,6 @@ const NAV: NavItem[] = [
 export function AdminDashboard() {
   const { data: session, status } = useSession()
   const queryClient = useQueryClient()
-  const { toast } = useToast()
   const [activeTab, setActiveTab] = useState('overview')
   const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
   const [isAddDeptOpen, setIsAddDeptOpen] = useState(false)
@@ -164,17 +163,10 @@ export function AdminDashboard() {
       queryClient.invalidateQueries({ queryKey: ['departments'] })
       setIsAddDeptOpen(false)
       setNewDept({ name: '', code: '', location: '', description: '' })
-      toast({
-        title: 'Success',
-        description: 'College added successfully'
-      })
+      toast.success('Success', { description: 'College added successfully' })
     },
     onError: (error: Error) => {
-      toast({
-        title: 'Error',
-        description: error.message,
-        variant: 'destructive'
-      })
+      toast.error('Error', { description: error.message })
     }
   })
 
@@ -209,10 +201,10 @@ export function AdminDashboard() {
       refetchUsers()
       setIsAddUserOpen(false)
       setNewUser({ name: '', email: '', password: '', role: 'GSO_STAFF' })
-      toast({ title: 'Success', description: 'GSO account created successfully' })
+      toast.success('Success', { description: 'GSO account created successfully' })
     },
     onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+      toast.error('Error', { description: error.message })
     }
   })
 
@@ -227,10 +219,10 @@ export function AdminDashboard() {
     },
     onSuccess: () => {
       refetchUsers()
-      toast({ title: 'Success', description: 'Account deactivated' })
+      toast.success('Success', { description: 'Account deactivated' })
     },
     onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+      toast.error('Error', { description: error.message })
     }
   })
 
@@ -245,20 +237,16 @@ export function AdminDashboard() {
     },
     onSuccess: () => {
       refetchUsers()
-      toast({ title: 'Success', description: 'Account reactivated' })
+      toast.success('Success', { description: 'Account reactivated' })
     },
     onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+      toast.error('Error', { description: error.message })
     }
   })
 
   const handleAddDepartment = () => {
     if (!newDept.name.trim() || !newDept.code.trim()) {
-      toast({
-        title: 'Error',
-        description: 'College name and code are required',
-        variant: 'destructive'
-      })
+      toast.error('Error', { description: 'College name and code are required' })
       return
     }
     addDepartmentMutation.mutate(newDept)
@@ -496,7 +484,7 @@ export function AdminDashboard() {
                       <SelectContent>
                         <SelectItem value="ALL">All Roles</SelectItem>
                         <SelectItem value="STUDENT">Students</SelectItem>
-                        <SelectItem value="FACULTY">Staff</SelectItem>
+                        <SelectItem value="FACULTY">Faculty</SelectItem>
                         <SelectItem value="GSO_STAFF">GSO Personnel</SelectItem>
                         <SelectItem value="ADMIN">GSO Admin</SelectItem>
                       </SelectContent>
@@ -691,7 +679,7 @@ export function AdminDashboard() {
                     <Label>Test Accounts</Label>
                     <div className="text-sm text-muted-foreground space-y-1">
                       <p>Student: student1@cvsu.edu.ph / password123</p>
-                      <p>Staff: faculty@cvsu.edu.ph / password123</p>
+                      <p>Faculty: faculty@cvsu.edu.ph / password123</p>
                       <p>GSO: gso@cvsu.edu.ph / password123</p>
                       <p>Admin: admin@cvsu.edu.ph / password123</p>
                     </div>

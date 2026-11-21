@@ -2,12 +2,21 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { ensureStaleReportNotifications } from '@/lib/stale-notifications'
 
 export async function GET() {
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // Polling the bell is also what drives the "this report hasn't moved"
+    // reminders, so stalled tickets surface without a separate cron job.
+    try {
+      await ensureStaleReportNotifications({ id: session.user.id, role: session.user.role })
+    } catch (reminderError) {
+      console.error('Error creating stale report reminders:', reminderError)
     }
 
     const notifications = await prisma.notification.findMany({

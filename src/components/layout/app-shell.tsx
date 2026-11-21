@@ -37,7 +37,7 @@ interface AppShellProps {
 
 const ROLE_LABEL: Record<string, string> = {
   STUDENT: 'Student',
-  FACULTY: 'Staff',
+  FACULTY: 'Faculty',
   GSO_STAFF: 'GSO Staff',
   ADMIN: 'Administrator'
 }

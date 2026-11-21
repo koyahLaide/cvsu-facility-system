@@ -59,6 +59,8 @@ import {
   Trash2,
   Phone,
   Mail,
+  Eye,
+  EyeOff,
   CheckCircle2,
   Clock,
   AlertTriangle,
@@ -66,7 +68,7 @@ import {
   List,
   CalendarDays
 } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import { format } from 'date-fns'
 import { SPECIALIZATION_META } from '@/lib/report-meta'
 
@@ -112,6 +114,62 @@ const statusLabels: Record<PersonnelStatus, string> = {
   INACTIVE: 'Inactive'
 }
 
+// Contact details are personal data, so they stay masked until someone asks to
+// see them. Everyone who can reach this roster (admin and GSO staff alike) gets
+// the same eye toggle — the admin could already read them in the edit dialog,
+// which left GSO staff with no way at all to call a worker on site.
+function maskPhone(phone: string) {
+  const digits = phone.replace(/\D/g, '')
+  return digits.length >= 4 ? `•••• ••• ${digits.slice(-4)}` : '•••• ••••'
+}
+
+function maskEmail(email: string) {
+  const [local, domain] = email.split('@')
+  if (!domain) return '••••••'
+  return `${local.slice(0, 2)}•••@${domain}`
+}
+
+function ContactCell({ personnel }: { personnel: Personnel }) {
+  const [visible, setVisible] = useState(false)
+  const hasContact = Boolean(personnel.phone || personnel.email)
+
+  return (
+    <div className="flex items-start gap-1">
+      <div className="min-w-0 space-y-0.5 text-xs">
+        {personnel.phone && (
+          <div className="flex items-center gap-1.5">
+            <Phone className="h-3 w-3 shrink-0 text-muted-foreground" />
+            <span className="truncate font-mono">
+              {visible ? personnel.phone : maskPhone(personnel.phone)}
+            </span>
+          </div>
+        )}
+        {personnel.email && (
+          <div className="flex items-center gap-1.5">
+            <Mail className="h-3 w-3 shrink-0 text-muted-foreground" />
+            <span className="truncate">
+              {visible ? personnel.email : maskEmail(personnel.email)}
+            </span>
+          </div>
+        )}
+        {!hasContact && <span className="text-muted-foreground">—</span>}
+      </div>
+      {hasContact && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-6 w-6 shrink-0"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? 'Hide contact details' : 'Show contact details'}
+          title={visible ? 'Hide contact details' : 'Show contact details'}
+        >
+          {visible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 const emptyForm = {
   employeeId: '',
   firstName: '',
@@ -126,7 +184,6 @@ const emptyForm = {
 export function PersonnelManagement() {
   const { data: session } = useSession()
   const queryClient = useQueryClient()
-  const { toast } = useToast()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
@@ -174,10 +231,10 @@ export function PersonnelManagement() {
       queryClient.invalidateQueries({ queryKey: ['personnel'] })
       setIsAddOpen(false)
       setFormData(emptyForm)
-      toast({ title: 'Success', description: 'Personnel added successfully' })
+      toast.success('Success', { description: 'Personnel added successfully' })
     },
     onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+      toast.error('Error', { description: error.message })
     }
   })
 
@@ -197,10 +254,10 @@ export function PersonnelManagement() {
       queryClient.invalidateQueries({ queryKey: ['personnel'] })
       setEditingPersonnel(null)
       setFormData(emptyForm)
-      toast({ title: 'Success', description: 'Personnel updated successfully' })
+      toast.success('Success', { description: 'Personnel updated successfully' })
     },
     onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+      toast.error('Error', { description: error.message })
     }
   })
 
@@ -218,10 +275,10 @@ export function PersonnelManagement() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['personnel'] })
-      toast({ title: 'Success', description: 'Status updated successfully' })
+      toast.success('Success', { description: 'Status updated successfully' })
     },
     onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+      toast.error('Error', { description: error.message })
     }
   })
 
@@ -238,10 +295,10 @@ export function PersonnelManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['personnel'] })
       setDeletingPersonnel(null)
-      toast({ title: 'Success', description: 'Personnel deleted successfully' })
+      toast.success('Success', { description: 'Personnel deleted successfully' })
     },
     onError: (error: Error) => {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+      toast.error('Error', { description: error.message })
     }
   })
 
@@ -267,7 +324,7 @@ export function PersonnelManagement() {
 
   const handleSubmit = () => {
     if (!formData.employeeId.trim() || !formData.firstName.trim() || !formData.lastName.trim()) {
-      toast({ title: 'Error', description: 'Employee ID, first name, and last name are required', variant: 'destructive' })
+      toast.error('Error', { description: 'Employee ID, first name, and last name are required' })
       return
     }
     if (editingPersonnel) {
@@ -407,6 +464,7 @@ export function PersonnelManagement() {
                   <TableRow>
                     <TableHead>Employee ID</TableHead>
                     <TableHead>Name</TableHead>
+                    {canChangeStatus && <TableHead>Contact</TableHead>}
                     <TableHead>Specialization</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Availability</TableHead>
@@ -422,6 +480,11 @@ export function PersonnelManagement() {
                         <div className="font-medium">{p.fullName}</div>
                         {p.position && <div className="text-xs text-muted-foreground">{p.position}</div>}
                       </TableCell>
+                      {canChangeStatus && (
+                        <TableCell className="max-w-[13rem]">
+                          <ContactCell personnel={p} />
+                        </TableCell>
+                      )}
                       <TableCell>
                         <Badge variant="outline">{specializationLabels[p.specialization]}</Badge>
                       </TableCell>
