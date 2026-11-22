@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
 import {
@@ -10,21 +10,25 @@ import {
   FileText,
   Inbox,
   LayoutDashboard,
-  Loader2
+  Loader2,
+  Plus
 } from 'lucide-react'
 import { AppShell, type NavItem } from '@/components/layout/app-shell'
 import { StatCard } from '@/components/dashboard/stat-card'
 import { ReportsTable } from '@/components/reports/reports-table'
+import { ReportForm } from '@/components/reports/report-form'
 import { TicketDetailsModal } from '@/components/reports/ticket-details-modal'
+import { Button } from '@/components/ui/button'
 import { StatusPill } from '@/components/reports/status-pill'
 import { fetchAllReports } from '@/lib/fetch-all-reports'
 import type { ReportType } from '@/types/report'
 
-type Section = 'dashboard' | 'new' | 'pending' | 'forwarded'
+type Section = 'dashboard' | 'submit' | 'new' | 'pending' | 'forwarded'
 
 const NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'new', label: 'New', icon: Inbox },
+  { id: 'submit', label: 'New Report', icon: Plus },
+  { id: 'new', label: 'Submitted', icon: Inbox },
   { id: 'pending', label: 'Pending', icon: Clock },
   { id: 'forwarded', label: 'Forwarded', icon: ArrowRightCircle }
 ]
@@ -45,7 +49,7 @@ export function FacultyDashboard() {
   const [section, setSection] = useState<Section>('dashboard')
   const [selected, setSelected] = useState<ReportType | null>(null)
 
-  const { data: reports = [], isLoading } = useQuery({
+  const { data: reports = [], isLoading, refetch } = useQuery({
     queryKey: ['reports'],
     queryFn: fetchAllReports,
     enabled: !!session?.user
@@ -72,25 +76,58 @@ export function FacultyDashboard() {
     [list]
   )
 
-  const heading = (title: string, description: string) => (
-    <div className="mb-5">
-      <h2 className="text-[22px] font-bold tracking-tight text-[#16241a] dark:text-[#ededed]">
-        {title}
-      </h2>
-      <p className="text-sm text-[#6a7568] dark:text-[#a1a1a1]">{description}</p>
+  const heading = (title: string, description: string, action?: ReactNode) => (
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="text-[22px] font-bold tracking-tight text-[#16241a] dark:text-[#ededed]">
+          {title}
+        </h2>
+        <p className="text-sm text-[#6a7568] dark:text-[#a1a1a1]">{description}</p>
+      </div>
+      {action}
     </div>
   )
 
+  const newReportButton = (
+    <Button
+      onClick={() => setSection('submit')}
+      className="rounded-xl bg-[#2f6b3f] px-4 text-white shadow-sm hover:bg-[#275a35]"
+    >
+      <Plus className="mr-1.5 h-4 w-4" />
+      New Report
+    </Button>
+  )
+
   const sectionContent = () => {
+    if (section === 'submit') {
+      return (
+        <div className="space-y-4">
+          <Button variant="ghost" onClick={() => setSection('dashboard')} className="rounded-xl">
+            ← Back to dashboard
+          </Button>
+          <ReportForm
+            onSuccess={() => {
+              refetch()
+              setSection('new')
+            }}
+          />
+        </div>
+      )
+    }
+
     if (section === 'new') {
       return (
         <>
-          {heading('New Reports', 'Reports waiting for your review')}
+          {heading(
+            'Submitted',
+            'Reports you filed that are waiting for a review',
+            newReportButton
+          )}
           <ReportsTable
             reports={list}
             statusFilter="SUBMITTED"
             onView={setSelected}
-            emptyState={<Empty message="All caught up — no new reports." />}
+            emptyState={<Empty message="Nothing waiting — you have no reports awaiting review." />}
           />
         </>
       )
@@ -99,7 +136,7 @@ export function FacultyDashboard() {
     if (section === 'pending') {
       return (
         <>
-          {heading('Under Review', 'Reports currently being reviewed')}
+          {heading('Under Review', 'Your reports currently being reviewed')}
           <ReportsTable
             reports={list}
             statusFilter="UNDER_REVIEW"
@@ -113,7 +150,7 @@ export function FacultyDashboard() {
     if (section === 'forwarded') {
       return (
         <>
-          {heading('Forwarded to GSO', 'Reports sent to the General Services Office')}
+          {heading('Forwarded to GSO', 'Your reports sent to the General Services Office')}
           <ReportsTable
             reports={list}
             statusFilter="FORWARDED_TO_GSO"
@@ -126,16 +163,22 @@ export function FacultyDashboard() {
 
     return (
       <>
-        {heading('Overview', 'Requests filed from your college')}
+        {heading('Overview', 'Your maintenance requests at a glance', newReportButton)}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             label="Total Reports"
             value={totals.total}
-            caption="In your college"
+            caption="Filed by you"
             icon={FileText}
           />
-          <StatCard label="New" value={totals.new} caption="Awaiting review" icon={Inbox} tone="pending" />
+          <StatCard
+            label="Submitted"
+            value={totals.new}
+            caption="Awaiting review"
+            icon={Inbox}
+            tone="pending"
+          />
           <StatCard
             label="Forwarded"
             value={totals.forwarded}
@@ -165,9 +208,13 @@ export function FacultyDashboard() {
           </div>
 
           {recent.length === 0 ? (
-            <p className="py-6 text-sm text-[#6a7568] dark:text-[#a1a1a1]">
-              No reports have been filed from your college yet.
-            </p>
+            <div className="py-6">
+              <p className="text-sm text-[#6a7568] dark:text-[#a1a1a1]">
+                You have not filed a report yet. Spotted a broken fixture, a leak or anything unsafe
+                on campus? File it here and GSO takes it from there.
+              </p>
+              <div className="mt-3">{newReportButton}</div>
+            </div>
           ) : (
             <ul className="divide-y divide-[#eef0e8] dark:divide-white/5">
               {recent.map((report) => (
@@ -202,7 +249,7 @@ export function FacultyDashboard() {
       active={section}
       onSelect={(id) => setSection(id as Section)}
       title="Professor Dashboard"
-      subtitle={`${session?.user?.name ?? 'Faculty'} · College reports`}
+      subtitle={`Welcome, ${session?.user?.name ?? 'Faculty'}`}
     >
       {isLoading ? (
         <div className="flex justify-center py-16">

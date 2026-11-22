@@ -27,6 +27,7 @@ export interface ReportType {
   specificLocation?: string | null
   createdAt: string | Date
   resolvedAt?: string | Date | null
+  estimatedResolution?: string | Date | null
   departmentId: string
   department: {
     id: string

@@ -68,7 +68,7 @@ export function ReportsTable({ reports, onView, emptyState, statusFilter }: Repo
         .some((field) => String(field).toLowerCase().includes(needle))
     })
 
-    const weight: Record<string, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 }
+    const weight: Record<string, number> = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1 }
 
     return [...rows].sort((a, b) => {
       if (sort === 'oldest') {

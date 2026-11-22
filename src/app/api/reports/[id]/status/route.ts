@@ -34,7 +34,7 @@ export async function PUT(
 
     const { id } = await params
     const body = await request.json()
-    const { status, notes, assignedToId } = body
+    const { status, notes, assignedToId, estimatedResolution } = body
 
     if (!Object.values(ReportStatus).includes(status)) {
       return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
@@ -71,6 +71,26 @@ export async function PUT(
           notes,
           changedById: session.user.id
         }
+      }
+    }
+
+    // The date GSO promises the reporter is what makes a ticket "past due"
+    // later, so it is accepted here alongside the status it belongs to.
+    if (estimatedResolution !== undefined) {
+      if (!isGSOOrAdmin(session.user.role)) {
+        return NextResponse.json(
+          { error: 'Only GSO staff can set a resolution target' },
+          { status: 403 }
+        )
+      }
+      if (estimatedResolution === null || estimatedResolution === '') {
+        updateData.estimatedResolution = null
+      } else {
+        const target = new Date(estimatedResolution)
+        if (isNaN(target.getTime())) {
+          return NextResponse.json({ error: 'Invalid resolution target date' }, { status: 400 })
+        }
+        updateData.estimatedResolution = target
       }
     }
 

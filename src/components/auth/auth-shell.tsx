@@ -30,32 +30,40 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <div className="relative flex min-h-screen flex-col items-center justify-center gap-6 px-4 pt-10 pb-16">
         {/* Brand header: CvSU seal + GSO logo */}
         <div className="flex flex-col items-center gap-4 text-center text-white animate-in fade-in slide-in-from-top-2 duration-500">
-          {/* Equal-width halves so the divider sits on the exact centre of the
-              lockup, lining up with the dot in the line of text below */}
-          <div className="flex items-center gap-5">
-            <div className="flex w-24 justify-center">
-              <BrandLogo
-                sources={['/cvsu-logo.png', '/logo.svg']}
-                alt="Cavite State University seal"
-                fallbackLabel="CvSU"
-                size={96}
-                className="drop-shadow-lg"
-              />
+          {/* Each seal sits centred over its own name, with a fixed-height row
+              behind both so the two captions line up even though the seals
+              differ in size, and enough gap that neither name touches the
+              other seal. */}
+          <div className="flex items-start gap-12 sm:gap-20">
+            <div className="flex w-28 flex-col items-center">
+              <div className="flex h-24 items-center justify-center">
+                <BrandLogo
+                  sources={['/cvsu-logo.png', '/logo.svg']}
+                  alt="Cavite State University seal"
+                  fallbackLabel="CvSU"
+                  size={96}
+                  className="drop-shadow-lg"
+                />
+              </div>
+              <p className="mt-3 text-balance text-[10px] font-medium uppercase leading-tight tracking-[0.14em] text-green-200 sm:text-[11px] sm:tracking-[0.18em]">
+                Cavite State University
+              </p>
             </div>
-            <span aria-hidden className="my-auto h-14 w-px shrink-0 bg-white/40" />
-            <div className="flex w-24 justify-center">
-              <BrandLogo
-                sources={['/GSO_logo.png']}
-                alt="General Services Office logo"
-                fallbackLabel="GSO"
-                size={80}
-                className="drop-shadow-lg"
-              />
+            <div className="flex w-28 flex-col items-center">
+              <div className="flex h-24 items-center justify-center">
+                <BrandLogo
+                  sources={['/GSO_logo.png']}
+                  alt="General Services Office logo"
+                  fallbackLabel="GSO"
+                  size={80}
+                  className="drop-shadow-lg"
+                />
+              </div>
+              <p className="mt-3 text-balance text-[10px] font-medium uppercase leading-tight tracking-[0.14em] text-green-200 sm:text-[11px] sm:tracking-[0.18em]">
+                General Services Office
+              </p>
             </div>
           </div>
-          <p className="text-balance text-[10px] font-medium uppercase tracking-[0.14em] text-green-200 sm:text-[11px] sm:tracking-[0.2em]">
-            Cavite State University · General Services Office
-          </p>
         </div>
 
         {children}

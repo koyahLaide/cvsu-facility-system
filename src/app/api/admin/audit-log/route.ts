@@ -12,7 +12,12 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url)
-    const limit = Math.min(Number(searchParams.get('limit')) || 100, 200)
+    const asCsv = searchParams.get('format') === 'csv'
+    // The on-screen panel wants the newest page; an export should carry the
+    // whole trail, so it gets its own (larger, still bounded) ceiling.
+    const limit = asCsv
+      ? Math.min(Number(searchParams.get('limit')) || 5000, 5000)
+      : Math.min(Number(searchParams.get('limit')) || 100, 200)
 
     const logs = await prisma.auditLog.findMany({
       take: limit,
@@ -34,6 +39,43 @@ export async function GET(request: NextRequest) {
       ...log,
       reportTicket: log.reportId ? ticketByReportId.get(log.reportId) ?? null : null
     }))
+
+    if (asCsv) {
+      const escapeCell = (value: unknown) => {
+        let text = value == null ? '' : String(value)
+        // Spreadsheet software evaluates a leading =, +, - or @ as a formula;
+        // a leading apostrophe keeps exported text inert.
+        if (/^[=+\-@\t]/.test(text)) text = `'${text}`
+        return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+      }
+
+      const header = ['Timestamp', 'Action', 'Actor', 'Email', 'Role', 'Ticket', 'Details']
+      const rows = enriched.map((log) =>
+        [
+          log.createdAt.toISOString(),
+          log.action,
+          log.user?.name ?? 'Unknown user',
+          log.user?.email ?? '',
+          log.user?.role ?? '',
+          log.reportTicket ?? '',
+          log.details ?? ''
+        ]
+          .map(escapeCell)
+          .join(',')
+      )
+
+      // BOM so Excel opens the UTF-8 file with the right encoding.
+      const csv = `\uFEFF${[header.join(','), ...rows].join('\r\n')}\r\n`
+
+      return new NextResponse(csv, {
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="audit-log-${new Date()
+            .toISOString()
+            .slice(0, 10)}.csv"`
+        }
+      })
+    }
 
     return NextResponse.json(enriched)
   } catch (error) {

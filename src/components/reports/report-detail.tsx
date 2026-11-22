@@ -25,6 +25,8 @@ import {
 import { useSession } from 'next-auth/react'
 import {
   Clock,
+  Download,
+  Eye,
   MapPin,
   User,
   Building2,
@@ -36,6 +38,7 @@ import {
   FileText,
   ImageIcon
 } from 'lucide-react'
+import { documentDownloadUrl, documentFileName } from '@/lib/file-name'
 import { Priority } from '@prisma/client'
 import { format } from 'date-fns'
 import { ReportType } from '@/types/report'
@@ -224,15 +227,31 @@ export function ReportDetail({ report, open, onOpenChange }: ReportDetailProps) 
                     <FileText className="w-3.5 h-3.5" />
                     Supporting Document
                   </Label>
-                  <a
-                    href={report.documentUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 hover:underline"
-                  >
-                    <FileText className="w-4 h-4" />
-                    Download Attached Document
-                  </a>
+                  <div className="overflow-hidden rounded-lg border bg-muted/30">
+                    <p
+                      className="flex items-center gap-2 border-b px-3 py-2 text-sm font-medium"
+                      title={documentFileName(report.documentUrl)}
+                    >
+                      <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{documentFileName(report.documentUrl)}</span>
+                    </p>
+                    <div className="flex divide-x">
+                      <a
+                        href={report.documentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-sm text-blue-600 hover:bg-muted hover:text-blue-800 dark:text-blue-400"
+                      >
+                        <Eye className="w-4 h-4" /> View
+                      </a>
+                      <a
+                        href={documentDownloadUrl(report.documentUrl)}
+                        className="flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-sm text-blue-600 hover:bg-muted hover:text-blue-800 dark:text-blue-400"
+                      >
+                        <Download className="w-4 h-4" /> Download
+                      </a>
+                    </div>
+                  </div>
                 </div>
               )}
 

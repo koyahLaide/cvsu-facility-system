@@ -35,18 +35,18 @@ export const STATUS_META: Record<ReportStatus, StatusMeta> = {
   },
   UNDER_REVIEW: {
     label: 'Under Review',
-    badgeClass: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
+    badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200',
     chartHex: '#6da7ec'
   },
   FORWARDED_TO_GSO: {
     label: 'Forwarded to GSO',
-    badgeClass: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
+    badgeClass: 'bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200',
     chartHex: '#5598e7'
   },
   ACKNOWLEDGED: {
     label: 'Acknowledged',
-    badgeClass: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200',
-    chartHex: '#3987e5'
+    badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
+    chartHex: '#e0a12f'
   },
   IN_PROGRESS: {
     label: 'In Progress',

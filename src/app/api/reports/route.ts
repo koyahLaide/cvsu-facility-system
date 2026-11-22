@@ -4,6 +4,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
+import { escalateOverdueReports } from '@/lib/overdue'
 
 const createReportSchema = z.object({
   title: z.string().min(5),
@@ -75,11 +76,11 @@ export async function GET(request: NextRequest) {
 
     const conditions: Record<string, unknown> = {}
 
-    // Role-based access control — students see only their own, faculty see their dept
-    if (session.user.role === 'STUDENT') {
+    // Role-based access control — a reporter only ever sees the tickets they
+    // filed themselves (students and faculty alike); GSO staff and admins see
+    // the whole campus and narrow by department or reporter from there.
+    if (session.user.role === 'STUDENT' || session.user.role === 'FACULTY') {
       conditions.reporterId = session.user.id
-    } else if (session.user.role === 'FACULTY') {
-      conditions.departmentId = session.user.departmentId
     } else {
       // GSO_STAFF and ADMIN can filter by department or reporter
       if (departmentId) conditions.departmentId = departmentId
@@ -99,6 +100,12 @@ export async function GET(request: NextRequest) {
     }
 
     const where = conditions as Prisma.ReportWhereInput
+
+    // Past-due tickets are promoted before the list is read, so the urgent
+    // banner and queue are already correct on the first render.
+    if (session.user.role === 'GSO_STAFF' || session.user.role === 'ADMIN') {
+      await escalateOverdueReports()
+    }
 
     const [total, reports] = await Promise.all([
       prisma.report.count({ where }),

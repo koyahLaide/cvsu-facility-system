@@ -15,6 +15,10 @@ const createUserSchema = z.object({
   role: z.enum(['GSO_STAFF', 'ADMIN'])
 })
 
+const changeRoleSchema = z.object({
+  role: z.enum(['GSO_STAFF', 'ADMIN'])
+})
+
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
@@ -82,6 +86,9 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// Two operations share this endpoint: a JSON body changes the account's role
+// (GSO personnel <-> GSO admin), while an empty body keeps the original
+// "reactivate this account" behaviour.
 export async function PATCH(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
@@ -92,18 +99,74 @@ export async function PATCH(request: NextRequest) {
     const userId = searchParams.get('id')
     if (!userId) return NextResponse.json({ error: 'User ID required' }, { status: 400 })
 
-    const user = await prisma.user.update({ where: { id: userId }, data: { isActive: true } })
+    const rawBody = await request.text()
+    if (rawBody.trim().length === 0) {
+      const user = await prisma.user.update({ where: { id: userId }, data: { isActive: true } })
+
+      await logAudit({
+        userId: session.user.id,
+        action: 'USER_REACTIVATED',
+        details: `Reactivated ${user.role} account for ${user.name} (${user.email})`
+      })
+
+      return NextResponse.json({ success: true })
+    }
+
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(rawBody)
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
+    const { role } = changeRoleSchema.parse(parsed)
+
+    const target = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, role: true }
+    })
+    if (!target) return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    if (target.role === role) return NextResponse.json({ success: true, role })
+
+    // An admin cannot demote themselves: with a single admin account that would
+    // leave nobody able to manage users again.
+    if (userId === session.user.id) {
+      return NextResponse.json({ error: 'You cannot change your own role' }, { status: 400 })
+    }
+    // Only the two GSO roles take part in promotion/demotion.
+    if (target.role !== 'GSO_STAFF' && target.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Only GSO personnel and GSO admin accounts can be promoted or demoted' },
+        { status: 400 }
+      )
+    }
+    if (target.role === 'ADMIN' && role === 'GSO_STAFF') {
+      const otherAdmins = await prisma.user.count({
+        where: { role: 'ADMIN', isActive: true, id: { not: userId } }
+      })
+      if (otherAdmins === 0) {
+        return NextResponse.json({ error: 'At least one active GSO admin must remain' }, { status: 400 })
+      }
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { role },
+      select: { id: true, name: true, email: true, role: true, isActive: true, createdAt: true }
+    })
 
     await logAudit({
       userId: session.user.id,
-      action: 'USER_REACTIVATED',
-      details: `Reactivated ${user.role} account for ${user.name} (${user.email})`
+      action: 'USER_ROLE_CHANGED',
+      details: `Changed ${target.role} to ${role} for ${target.name} (${target.email})`
     })
 
-    return NextResponse.json({ success: true })
+    return NextResponse.json(updated)
   } catch (error) {
-    console.error('Error reactivating user:', error)
-    return NextResponse.json({ error: 'Failed to reactivate user' }, { status: 500 })
+    console.error('Error updating user:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: error.issues[0].message }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update user' }, { status: 500 })
   }
 }
 

@@ -27,6 +27,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog'
 import { ReportsTable } from '@/components/reports/reports-table'
 import { TicketDetailsModal } from '@/components/reports/ticket-details-modal'
 import { CategorySelect, TicketManageFooter } from '@/components/reports/ticket-actions'
@@ -80,7 +90,7 @@ const ROLE_LABELS: Record<UserAccount['role'], string> = {
 const NAV: NavItem[] = [
   { id: 'overview', label: 'Dashboard', icon: BarChart3 },
   { id: 'reports', label: 'Reports', icon: FileText },
-  { id: 'departments', label: 'Colleges', icon: Building2 },
+  { id: 'departments', label: 'Colleges / Offices', icon: Building2 },
   { id: 'users', label: 'Users', icon: Users },
   { id: 'personnel', label: 'Personnel', icon: UserCog },
   { id: 'audit', label: 'Audit Log', icon: History },
@@ -96,6 +106,7 @@ export function AdminDashboard() {
   const [isAddUserOpen, setIsAddUserOpen] = useState(false)
   const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'GSO_STAFF' as 'GSO_STAFF' | 'ADMIN' })
   const [userRoleFilter, setUserRoleFilter] = useState<'ALL' | 'STUDENT' | 'FACULTY' | 'GSO_STAFF' | 'ADMIN'>('ALL')
+  const [pendingRoleChange, setPendingRoleChange] = useState<UserAccount | null>(null)
   const [newDept, setNewDept] = useState({
     name: '',
     code: '',
@@ -154,7 +165,7 @@ export function AdminDashboard() {
       
       if (!response.ok) {
         const error = await response.json()
-        throw new Error(error.error || 'Failed to add college')
+        throw new Error(error.error || 'Failed to add college or office')
       }
       
       return response.json()
@@ -163,7 +174,7 @@ export function AdminDashboard() {
       queryClient.invalidateQueries({ queryKey: ['departments'] })
       setIsAddDeptOpen(false)
       setNewDept({ name: '', code: '', location: '', description: '' })
-      toast.success('Success', { description: 'College added successfully' })
+      toast.success('Success', { description: 'College or office added successfully' })
     },
     onError: (error: Error) => {
       toast.error('Error', { description: error.message })
@@ -208,6 +219,32 @@ export function AdminDashboard() {
     }
   })
 
+  const changeRoleMutation = useMutation({
+    mutationFn: async ({ id, role }: { id: string; role: 'GSO_STAFF' | 'ADMIN' }) => {
+      const response = await fetch(`/api/admin/users?id=${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ role })
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Failed to change role')
+      return result
+    },
+    onSuccess: (_result, variables) => {
+      setPendingRoleChange(null)
+      refetchUsers()
+      toast.success('Success', {
+        description: variables.role === 'ADMIN'
+          ? 'Promoted to GSO Admin'
+          : 'Demoted to GSO Personnel'
+      })
+    },
+    onError: (error: Error) => {
+      toast.error('Error', { description: error.message })
+    }
+  })
+
   const deactivateUserMutation = useMutation({
     mutationFn: async (userId: string) => {
       const response = await fetch(`/api/admin/users?id=${userId}`, {
@@ -246,7 +283,7 @@ export function AdminDashboard() {
 
   const handleAddDepartment = () => {
     if (!newDept.name.trim() || !newDept.code.trim()) {
-      toast.error('Error', { description: 'College name and code are required' })
+      toast.error('Error', { description: 'College or office name and code are required' })
       return
     }
     addDepartmentMutation.mutate(newDept)
@@ -307,7 +344,7 @@ export function AdminDashboard() {
               />
 
               <StatCard
-                label="Colleges"
+                label="Colleges / Offices"
                 value={departments.length}
                 caption="Active"
                 icon={Building2}
@@ -354,35 +391,35 @@ export function AdminDashboard() {
               <CardHeader>
                 <div className="flex justify-between items-center">
                   <div>
-                    <CardTitle>Colleges</CardTitle>
-                    <CardDescription>Manage campus colleges</CardDescription>
+                    <CardTitle>Colleges / Offices</CardTitle>
+                    <CardDescription>Manage colleges and offices across the campus</CardDescription>
                   </div>
                   <Dialog open={isAddDeptOpen} onOpenChange={setIsAddDeptOpen}>
                     <DialogTrigger asChild>
                       <Button>
                         <Plus className="w-4 h-4 mr-2" />
-                        Add College
+                        Add College / Office
                       </Button>
                     </DialogTrigger>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Add New College</DialogTitle>
+                        <DialogTitle>Add New College or Office</DialogTitle>
                         <DialogDescription>
-                          Create a new college in the system.
+                          Create a new college or office in the system.
                         </DialogDescription>
                       </DialogHeader>
                       <div className="space-y-4 py-4">
                         <div className="space-y-2">
-                          <Label htmlFor="dept-name">College Name *</Label>
+                          <Label htmlFor="dept-name">College / Office Name *</Label>
                           <Input
                             id="dept-name"
-                            placeholder="e.g., College of Engineering"
+                            placeholder="e.g., College of Engineering or Property Office"
                             value={newDept.name}
                             onChange={(e) => setNewDept({ ...newDept, name: e.target.value })}
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="dept-code">College Code *</Label>
+                          <Label htmlFor="dept-code">College / Office Code *</Label>
                           <Input
                             id="dept-code"
                             placeholder="e.g., COE"
@@ -405,7 +442,7 @@ export function AdminDashboard() {
                           <Label htmlFor="dept-desc">Description</Label>
                           <Input
                             id="dept-desc"
-                            placeholder="Brief description of the college"
+                            placeholder="Brief description of the college or office"
                             value={newDept.description}
                             onChange={(e) => setNewDept({ ...newDept, description: e.target.value })}
                           />
@@ -425,7 +462,7 @@ export function AdminDashboard() {
                               Adding...
                             </>
                           ) : (
-                            'Add College'
+                            'Add College / Office'
                           )}
                         </Button>
                       </DialogFooter>
@@ -441,7 +478,7 @@ export function AdminDashboard() {
                 ) : (departments || []).length === 0 ? (
                   <div className="text-center py-8">
                     <Building2 className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">No colleges found. Add your first college.</p>
+                    <p className="text-muted-foreground">No colleges or offices found. Add your first one.</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -596,25 +633,37 @@ export function AdminDashboard() {
                           </div>
                         </div>
                         {user.id !== session?.user?.id && (
-                          user.isActive ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => deactivateUserMutation.mutate(user.id)}
-                              disabled={deactivateUserMutation.isPending}
-                            >
-                              Deactivate
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => reactivateUserMutation.mutate(user.id)}
-                              disabled={reactivateUserMutation.isPending}
-                            >
-                              Reactivate
-                            </Button>
-                          )
+                          <div className="flex items-center gap-2">
+                            {user.isActive && (user.role === 'GSO_STAFF' || user.role === 'ADMIN') && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPendingRoleChange(user)}
+                                disabled={changeRoleMutation.isPending}
+                              >
+                                {user.role === 'ADMIN' ? 'Make GSO personnel' : 'Make admin'}
+                              </Button>
+                            )}
+                            {user.isActive ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => deactivateUserMutation.mutate(user.id)}
+                                disabled={deactivateUserMutation.isPending}
+                              >
+                                Deactivate
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => reactivateUserMutation.mutate(user.id)}
+                                disabled={reactivateUserMutation.isPending}
+                              >
+                                Reactivate
+                              </Button>
+                            )}
+                          </div>
                         )}
                       </div>
                     ))}
@@ -623,6 +672,45 @@ export function AdminDashboard() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          <AlertDialog
+            open={!!pendingRoleChange}
+            onOpenChange={(open) => {
+              if (!open) setPendingRoleChange(null)
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {pendingRoleChange?.role === 'ADMIN' ? 'Demote to GSO personnel?' : 'Promote to GSO admin?'}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {pendingRoleChange?.role === 'ADMIN'
+                    ? `${pendingRoleChange?.name} will immediately lose access to user management, colleges/offices, personnel assignment, the audit log and settings, and return to the GSO workflow dashboard.`
+                    : `${pendingRoleChange?.name} will gain access to user management, colleges/offices, personnel assignment, the audit log and settings as a GSO admin.`}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={changeRoleMutation.isPending}>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={(event) => {
+                    // Keep the dialog open until the request settles so a
+                    // rejected change (last admin, self-edit) stays visible.
+                    event.preventDefault()
+                    if (pendingRoleChange) {
+                      changeRoleMutation.mutate({
+                        id: pendingRoleChange.id,
+                        role: pendingRoleChange.role === 'ADMIN' ? 'GSO_STAFF' : 'ADMIN'
+                      })
+                    }
+                  }}
+                  disabled={changeRoleMutation.isPending}
+                >
+                  {changeRoleMutation.isPending ? 'Saving...' : 'Confirm'}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           {/* Personnel Tab */}
           <TabsContent value="personnel" className="space-y-4">

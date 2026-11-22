@@ -48,6 +48,8 @@ declare module 'next-auth/jwt' {
     departmentId?: string | null
     /** Epoch ms of the last request that used this session — the server-side idle clock. */
     lastActivity?: number
+    /** Set when the account was demoted, deactivated or removed mid-session. */
+    revoked?: boolean
   }
 }
 
@@ -131,12 +133,31 @@ export const authOptions: NextAuthOptions = {
         // This request counts as use of the session — refresh the idle clock.
         token.lastActivity = Date.now()
       }
+      // Roles are stamped into the token at sign-in, so a demoted admin would
+      // otherwise keep admin API access until that token was replaced. GSO
+      // tokens re-read the account on every request (one indexed lookup; only
+      // these two roles change in-app) and adopt the stored role, so a
+      // promotion or demotion applies on the account's next request instead of
+      // its next sign-in. A deactivated or deleted account is revoked outright.
+      if (token.role === 'ADMIN' || token.role === 'GSO_STAFF') {
+        const account = await prisma.user.findUnique({
+          where: { id: token.id },
+          select: { role: true, isActive: true, departmentId: true }
+        })
+        if (!account || !account.isActive) {
+          token.revoked = true
+          return token
+        }
+        token.role = account.role
+        token.departmentId = account.departmentId
+      }
+
       // Past the ceiling (or missing a timestamp): leave lastActivity stale so
       // the session stays expired until a fresh sign-in reissues the token.
       return token
     },
     async session({ session, token }) {
-      if (!token.id || isIdleExpired(token.lastActivity)) {
+      if (!token.id || token.revoked || isIdleExpired(token.lastActivity)) {
         // An empty payload is NextAuth's "no session": the client reads it as
         // unauthenticated and getServerSession() resolves to null.
         return {} as unknown as Session

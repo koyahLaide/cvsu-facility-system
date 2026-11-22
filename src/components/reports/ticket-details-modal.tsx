@@ -8,6 +8,7 @@ import {
   CalendarClock,
   Clock,
   Download,
+  Eye,
   FileText,
   ImageIcon,
   MapPin,
@@ -20,6 +21,7 @@ import {
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { StatusPill, statusLabel } from '@/components/reports/status-pill'
 import { cn } from '@/lib/utils'
+import { documentDownloadUrl, documentFileName } from '@/lib/file-name'
 import type { ReportType } from '@/types/report'
 
 function locationText(report: ReportType): string {
@@ -244,16 +246,33 @@ export function TicketDetailsModal({
                   Supporting Document
                 </p>
                 {report.documentUrl ? (
-                  <a
-                    href={report.documentUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 flex items-center gap-2 rounded-lg border border-[#e2e5d9] bg-white px-3 py-2.5 text-[13px] font-medium text-[#2b5f9c] transition-colors hover:border-[#c9d3bd] hover:bg-[#f7f9f2] dark:border-white/10 dark:bg-white/5 dark:text-[#9ac4f0]"
-                  >
-                    <FileText className="h-4 w-4" />
-                    Download Attached Document
-                    <Download className="ml-auto h-4 w-4" />
-                  </a>
+                  <div className="mt-2 overflow-hidden rounded-lg border border-[#e2e5d9] bg-white dark:border-white/10 dark:bg-white/5">
+                    <p
+                      className="flex items-center gap-2 border-b border-[#eef0e8] px-3 py-2 text-[13px] font-medium text-[#3f4c3d] dark:border-white/10 dark:text-[#d4d4d4]"
+                      title={documentFileName(report.documentUrl)}
+                    >
+                      <FileText className="h-4 w-4 shrink-0 text-[#2b5f9c] dark:text-[#9ac4f0]" />
+                      <span className="truncate">{documentFileName(report.documentUrl)}</span>
+                    </p>
+                    {/* Opening in a tab previews a PDF in the browser's viewer;
+                        the download link asks the file route for an attachment. */}
+                    <div className="flex divide-x divide-[#eef0e8] dark:divide-white/10">
+                      <a
+                        href={report.documentUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#2b5f9c] transition-colors hover:bg-[#f7f9f2] dark:text-[#9ac4f0] dark:hover:bg-white/10"
+                      >
+                        <Eye className="h-4 w-4" /> View
+                      </a>
+                      <a
+                        href={documentDownloadUrl(report.documentUrl)}
+                        className="flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#2b5f9c] transition-colors hover:bg-[#f7f9f2] dark:text-[#9ac4f0] dark:hover:bg-white/10"
+                      >
+                        <Download className="h-4 w-4" /> Download
+                      </a>
+                    </div>
+                  </div>
                 ) : (
                   <p className="mt-2 rounded-lg border border-dashed border-[#e2e5d9] px-3 py-2.5 text-[13px] text-[#8b948a] dark:border-white/10">
                     No document attached

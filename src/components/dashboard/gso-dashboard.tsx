@@ -46,6 +46,8 @@ export function GSODashboard() {
   const { data: session, status } = useSession()
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState('overview')
+  // 'URGENT' narrows the queue to the escalated tickets the banner points at.
+  const [queueFilter, setQueueFilter] = useState<'ALL' | 'URGENT'>('ALL')
   const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
 
   // Fetch all reports
@@ -143,7 +145,10 @@ export function GSODashboard() {
     <AppShell
       nav={NAV}
       active={activeTab}
-      onSelect={(id) => setActiveTab(id)}
+      onSelect={(id) => {
+        setQueueFilter('ALL')
+        setActiveTab(id)
+      }}
       title="GSO Dashboard"
       subtitle={`General Services Office · ${session?.user?.name ?? 'Staff'}`}
     >
@@ -170,17 +175,31 @@ export function GSODashboard() {
               </Card>
             )}
 
-            {/* Alert for Urgent Reports - Only show urgent reports in queue */}
+            {/* Urgent reports: clicking the banner opens the queue narrowed to
+                those tickets, so "immediate attention" is one click from a list. */}
             {urgentReports.length > 0 && (
-              <Card className="border-red-200 bg-red-50 dark:bg-red-950/20 dark:border-red-800">
-                <CardContent className="flex items-center gap-4 py-4">
-                  <AlertTriangle className="w-8 h-8 text-red-500" />
-                  <div>
-                    <h3 className="font-semibold text-red-800 dark:text-red-400">Urgent Reports in Queue</h3>
-                    <p className="text-red-700 dark:text-red-300">{urgentReports.length} urgent report(s) need immediate attention</p>
-                  </div>
-                </CardContent>
-              </Card>
+              <button
+                type="button"
+                onClick={() => {
+                  setQueueFilter('URGENT')
+                  setActiveTab('queue')
+                }}
+                className="w-full rounded-2xl text-left"
+                aria-label={`View ${urgentReports.length} urgent reports`}
+              >
+                <Card className="border-red-200 bg-red-50 transition-colors hover:bg-red-100 dark:bg-red-950/20 dark:border-red-800 dark:hover:bg-red-950/40">
+                  <CardContent className="flex items-center gap-4 py-4">
+                    <AlertTriangle className="w-8 h-8 shrink-0 text-red-500" />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-semibold text-red-800 dark:text-red-400">Urgent Reports in Queue</h3>
+                      <p className="text-red-700 dark:text-red-300">{urgentReports.length} urgent report(s) need immediate attention</p>
+                    </div>
+                    <span className="shrink-0 text-sm font-medium text-red-700 dark:text-red-300">
+                      View urgent reports →
+                    </span>
+                  </CardContent>
+                </Card>
+              </button>
             )}
 
             {/* Stats Cards */}
@@ -298,21 +317,44 @@ export function GSODashboard() {
           <TabsContent value="queue" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Work Queue</CardTitle>
-                <CardDescription>Reports waiting for GSO action</CardDescription>
+                <CardTitle>{queueFilter === 'URGENT' ? 'Urgent Reports' : 'Work Queue'}</CardTitle>
+                <CardDescription>
+                  {queueFilter === 'URGENT'
+                    ? 'Tickets escalated to urgent priority'
+                    : 'Reports waiting for GSO action'}
+                </CardDescription>
               </CardHeader>
               <CardContent>
+                {queueFilter === 'URGENT' && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm dark:border-red-800 dark:bg-red-950/20">
+                    <span className="flex items-center gap-2 font-medium text-red-800 dark:text-red-300">
+                      <AlertTriangle className="h-4 w-4" /> Showing urgent reports only
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setQueueFilter('ALL')}
+                      className="font-medium text-red-700 underline-offset-2 hover:underline dark:text-red-300"
+                    >
+                      Show full queue
+                    </button>
+                  </div>
+                )}
                 {isLoading ? (
                   <div className="flex justify-center py-8">
                     <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                   </div>
-                ) : newReports.length === 0 ? (
+                ) : (queueFilter === 'URGENT' ? urgentReports : newReports).length === 0 ? (
                   <div className="text-center py-8">
                     <CheckCircle className="w-12 h-12 mx-auto text-green-500 mb-4" />
-                    <p className="text-muted-foreground">Queue is empty! Great job!</p>
+                    <p className="text-muted-foreground">
+                      {queueFilter === 'URGENT' ? 'No urgent reports right now.' : 'Queue is empty! Great job!'}
+                    </p>
                   </div>
                 ) : (
-                  <ReportsTable reports={newReports} onView={handleViewReport} />
+                  <ReportsTable
+                    reports={queueFilter === 'URGENT' ? urgentReports : newReports}
+                    onView={handleViewReport}
+                  />
                 )}
               </CardContent>
             </Card>

@@ -36,6 +36,11 @@ const CATEGORY_OPTIONS = [
   { value: 'AUXILIARY', label: 'Auxiliary' }
 ]
 
+// <input type="date"> wants YYYY-MM-DD in local terms; the stored value is an ISO
+// timestamp, so both directions are done explicitly rather than left to Date().
+const toDateInput = (value?: string | Date | null) =>
+  value ? new Date(value).toISOString().slice(0, 10) : ''
+
 const NEXT_STATUS: Partial<Record<ReportStatus, { status: ReportStatus; label: string }>> = {
   SUBMITTED: { status: 'ACKNOWLEDGED', label: 'Acknowledge' },
   UNDER_REVIEW: { status: 'ACKNOWLEDGED', label: 'Acknowledge' },
@@ -129,6 +134,7 @@ export function TicketManageFooter({
 }) {
   const [busy, setBusy] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
+  const [target, setTarget] = useState(() => toDateInput(report.estimatedResolution))
 
   const next = NEXT_STATUS[report.status]
   const canAssign = report.status === 'ACKNOWLEDGED' || report.status === 'IN_PROGRESS'
@@ -137,10 +143,17 @@ export function TicketManageFooter({
     if (!next) return
     setBusy(true)
     try {
+      const body: Record<string, unknown> = { status: next.status }
+      // Only send the target when it actually changed, so advancing a ticket
+      // never silently clears a date someone else set.
+      if (target !== toDateInput(report.estimatedResolution)) {
+        body.estimatedResolution = target ? new Date(`${target}T23:59:59`).toISOString() : null
+      }
+
       const response = await fetch(`/api/reports/${report.id}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: next.status })
+        body: JSON.stringify(body)
       })
       const payload = await response.json().catch(() => null)
       if (!response.ok) {
@@ -161,6 +174,24 @@ export function TicketManageFooter({
 
   return (
     <>
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`target-${report.id}`} className="text-xs text-muted-foreground">
+            Target resolution date
+          </Label>
+          <Input
+            id={`target-${report.id}`}
+            type="date"
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+            className="h-9 w-[11.5rem] rounded-xl"
+          />
+        </div>
+        <p className="pb-2 text-xs text-muted-foreground">
+          Saved with the next status change. A ticket past this date is raised to urgent.
+        </p>
+      </div>
+
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           variant="outline"

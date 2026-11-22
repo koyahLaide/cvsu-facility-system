@@ -38,6 +38,10 @@ export async function GET(
       return NextResponse.json({ error: 'File not found' }, { status: 404 })
     }
 
+    // ?download=1 makes the signed URL arrive as an attachment, so "Download"
+    // saves the file instead of opening the browser's inline preview.
+    const asAttachment = request.nextUrl.searchParams.has('download')
+
     // Suffix that stored report references end with, e.g.
     // "/api/files/report-documents/reports/<userId>-<ts>.pdf"
     const referenceSuffix = `/${bucket}/${storagePath}`
@@ -71,9 +75,14 @@ export async function GET(
     }
 
     const supabase = getSupabaseAdmin()
+    const fileName = storagePath.split('/').filter(Boolean).pop() ?? 'document'
     const { data, error } = await supabase.storage
       .from(bucket)
-      .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS)
+      .createSignedUrl(
+        storagePath,
+        SIGNED_URL_TTL_SECONDS,
+        asAttachment ? { download: fileName } : undefined
+      )
 
     if (error || !data?.signedUrl) {
       console.error('[Files] signed URL error:', error?.message)
