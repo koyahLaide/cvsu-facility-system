@@ -174,25 +174,30 @@ export function TicketManageFooter({
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`target-${report.id}`} className="text-xs text-muted-foreground">
-            Target resolution date
-          </Label>
-          <Input
-            id={`target-${report.id}`}
-            type="date"
-            value={target}
-            onChange={(event) => setTarget(event.target.value)}
-            className="h-9 w-[11.5rem] rounded-xl"
-          />
+      {/* The date block and the buttons stack, and the buttons keep a row of their
+          own. Laid out side by side they were squeezed by the dialog footer, which
+          wrapped "Acknowledge" under "Assign personnel" and out of the clipped
+          footer box — visible but unclickable. */}
+      <div className="w-full space-y-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`target-${report.id}`} className="text-xs text-muted-foreground">
+              Target resolution date
+            </Label>
+            <Input
+              id={`target-${report.id}`}
+              type="date"
+              value={target}
+              onChange={(event) => setTarget(event.target.value)}
+              className="h-9 w-[11.5rem] rounded-xl"
+            />
+          </div>
+          <p className="pb-2 text-xs text-muted-foreground">
+            Saved with the next status change. A ticket past this date is raised to urgent.
+          </p>
         </div>
-        <p className="pb-2 text-xs text-muted-foreground">
-          Saved with the next status change. A ticket past this date is raised to urgent.
-        </p>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           variant="outline"
           onClick={() => setAssignOpen(true)}
@@ -213,6 +218,7 @@ export function TicketManageFooter({
             {next.label}
           </Button>
         ) : null}
+        </div>
       </div>
 
       <AssignPersonnelDialog

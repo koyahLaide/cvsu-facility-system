@@ -118,7 +118,7 @@ export function TicketDetailsModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-[680px] gap-0 overflow-hidden rounded-2xl border-0 bg-[#fbfbf8] p-0 shadow-2xl dark:bg-[#262626]"
+        className="flex max-h-[92vh] w-[calc(100%-1.5rem)] max-w-[680px] flex-col gap-0 overflow-hidden rounded-2xl border-0 bg-[#fbfbf8] p-0 shadow-2xl dark:bg-[#262626]"
       >
         <DialogTitle className="sr-only">Ticket details</DialogTitle>
         <DialogDescription className="sr-only">
@@ -126,7 +126,7 @@ export function TicketDetailsModal({
         </DialogDescription>
 
         {/* Branded header, as in the reference: the chrome itself is part of the ticket. */}
-        <div className="flex items-center gap-2.5 bg-[#2f4a34] px-5 py-3.5 text-white">
+        <div className="flex shrink-0 items-center gap-2.5 bg-[#2f4a34] px-5 py-3.5 text-white">
           <Ticket className="h-[18px] w-[18px] text-[#cfe3c2]" />
           <span className="text-[15px] font-semibold">Ticket Details</span>
           <DialogClose
@@ -139,7 +139,7 @@ export function TicketDetailsModal({
 
         {report ? (
           <>
-            <div className="max-h-[calc(92vh-8.5rem)] overflow-y-auto px-5 py-5 sm:px-7">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-[#eef0e6] px-3 py-1 font-mono text-[12.5px] font-medium text-[#3f4c3d] dark:bg-white/10 dark:text-[#d7e0d4]">
                   {report.ticketNumber}
@@ -372,7 +372,7 @@ export function TicketDetailsModal({
             </div>
 
             {actions ? (
-              <div className="flex items-center justify-end gap-2 border-t border-[#e7e8e1] bg-white/70 px-5 py-3.5 dark:border-white/10 dark:bg-white/5">
+              <div className="flex shrink-0 flex-col gap-2 border-t border-[#e7e8e1] bg-white/70 px-5 py-3.5 dark:border-white/10 dark:bg-white/5">
                 {actions}
               </div>
             ) : null}
