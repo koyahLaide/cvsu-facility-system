@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -98,6 +98,12 @@ interface Personnel {
   isAvailable: boolean
 }
 
+interface RosterResponse {
+  personnel: Personnel[]
+  summary?: { total: number; availableNow: number; onTask: number; onLeave: number }
+  pagination?: { page: number; limit: number; total: number; totalPages: number }
+}
+
 const specializationLabels: Record<Specialization, string> = Object.fromEntries(
   Object.entries(SPECIALIZATION_META).map(([key, meta]) => [key, meta.label])
 ) as Record<Specialization, string>
@@ -113,6 +119,9 @@ const statusLabels: Record<PersonnelStatus, string> = {
   ON_LEAVE: 'On Leave',
   INACTIVE: 'Inactive'
 }
+
+// Rows per page of the roster; the API caps this at 100.
+const PAGE_SIZE = 10
 
 // Contact details are personal data, so they stay masked until someone asks to
 // see them. Everyone who can reach this roster (admin and GSO staff alike) gets
@@ -188,18 +197,27 @@ export function PersonnelManagement() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [specializationFilter, setSpecializationFilter] = useState<string>('all')
+  const [page, setPage] = useState(1)
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [editingPersonnel, setEditingPersonnel] = useState<Personnel | null>(null)
   const [deletingPersonnel, setDeletingPersonnel] = useState<Personnel | null>(null)
   const [formData, setFormData] = useState(emptyForm)
 
-  const { data, isLoading } = useQuery<{ personnel: Personnel[] }>({
-    queryKey: ['personnel', statusFilter, specializationFilter, searchQuery],
+  // Narrowing the roster makes page 3 of the old result meaningless, so any
+  // filter change (including typing in the search box) returns to page 1.
+  useEffect(() => {
+    setPage(1)
+  }, [statusFilter, specializationFilter, searchQuery])
+
+  const { data, isLoading } = useQuery<RosterResponse>({
+    queryKey: ['personnel', statusFilter, specializationFilter, searchQuery, page],
     queryFn: async () => {
       const params = new URLSearchParams()
       if (statusFilter !== 'all') params.set('status', statusFilter)
       if (specializationFilter !== 'all') params.set('specialization', specializationFilter)
       if (searchQuery) params.set('search', searchQuery)
+      params.set('page', String(page))
+      params.set('limit', String(PAGE_SIZE))
       const response = await fetch(`/api/personnel?${params.toString()}`, { credentials: 'include' })
       if (!response.ok) return { personnel: [] }
       return response.json()
@@ -334,10 +352,22 @@ export function PersonnelManagement() {
     }
   }
 
-  const totalPersonnel = personnel.length
-  const availableNow = personnel.filter((p) => p.isAvailable && !p.overdueTask).length
-  const onTask = personnel.filter((p) => p.status === 'ACTIVE' && !!p.currentTask).length
-  const onLeave = personnel.filter((p) => p.status === 'ON_LEAVE').length
+  // The counters describe the whole filtered roster, not the current page, so
+  // they come from the API. The local fallbacks only matter for an old response.
+  const summary = data?.summary
+  const totalPersonnel = summary?.total ?? personnel.length
+  const availableNow =
+    summary?.availableNow ?? personnel.filter((p) => p.isAvailable && !p.overdueTask).length
+  const onTask =
+    summary?.onTask ?? personnel.filter((p) => p.status === 'ACTIVE' && !!p.currentTask).length
+  const onLeave = summary?.onLeave ?? personnel.filter((p) => p.status === 'ON_LEAVE').length
+
+  const totalPages = Math.max(1, data?.pagination?.totalPages ?? 1)
+  const currentPage = Math.min(data?.pagination?.page ?? page, totalPages)
+  const pageLimit = data?.pagination?.limit ?? PAGE_SIZE
+  const pageStart = (currentPage - 1) * pageLimit
+  const firstRow = personnel.length === 0 ? 0 : pageStart + 1
+  const lastRow = pageStart + personnel.length
 
   const isDialogOpen = isAddOpen || !!editingPersonnel
   const isSaving = createMutation.isPending || updateMutation.isPending
@@ -458,6 +488,7 @@ export function PersonnelManagement() {
               )}
             </div>
           ) : (
+            <>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -590,6 +621,35 @@ export function PersonnelManagement() {
                 </TableBody>
               </Table>
             </div>
+            <div className="mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                {totalPersonnel === 0
+                  ? 'No personnel to show'
+                  : `Showing ${firstRow}–${lastRow} of ${totalPersonnel}`}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(currentPage - 1)}
+                  disabled={currentPage <= 1 || isLoading}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(currentPage + 1)}
+                  disabled={currentPage >= totalPages || isLoading}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+            </>
           )}
         </CardContent>
           </Card>

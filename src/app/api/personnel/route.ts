@@ -31,6 +31,18 @@ export async function GET(request: NextRequest) {
     const specialization = searchParams.get('specialization')
     const search = searchParams.get('search')
 
+    // The roster only paginates when the caller asks for a page. The assign
+    // dialogs request `?status=ACTIVE` and need every active worker in one
+    // response, so leaving `page` out still returns the whole list.
+    const pageParam = searchParams.get('page')
+    const paginate = pageParam !== null
+    const requestedPage = Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1)
+    const requestedLimit = Number.parseInt(searchParams.get('limit') ?? '10', 10)
+    const limit = Math.min(
+      100,
+      Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : 10)
+    )
+
     const where: Prisma.PersonnelWhereInput = {}
     if (status) where.status = status as PersonnelStatus
     if (specialization) where.specialization = specialization as Specialization
@@ -41,6 +53,69 @@ export async function GET(request: NextRequest) {
       ]
     }
 
+    // Workers created in the same second would otherwise drift between pages,
+    // so the id breaks the tie.
+    const orderBy: Prisma.PersonnelOrderByWithRelationInput[] = [
+      { createdAt: 'desc' },
+      { id: 'desc' }
+    ]
+
+    const now = new Date()
+
+    // Two task windows define the stat cards. As plain Prisma filters they can
+    // drive both the aggregate counts and the page's own task queries.
+    const onTaskWindow: Prisma.TaskScheduleWhereInput = {
+      // "On Task" = working right now, by two rules:
+      // - IN_PROGRESS (someone pressed Start): on task immediately, even before
+      //   the scheduled slot opens, because starting work IS the signal and
+      //   waiting for the clock would contradict the button.
+      // - SCHEDULED: only while its time window is actually open.
+      // A started task whose window has fully passed is excluded here on
+      // purpose. It lands in the overdue bucket instead, so an IN_PROGRESS task
+      // nobody completes cannot show "On Task" forever.
+      OR: [
+        { status: 'IN_PROGRESS', endTime: { gte: now } },
+        { status: 'SCHEDULED', startTime: { lte: now }, endTime: { gte: now } }
+      ]
+    }
+
+    // Missed tasks: still SCHEDULED/IN_PROGRESS but their window has already
+    // closed. The assign dialog's default slot is today 08:00-10:00, so
+    // assigning after 10am produces exactly this "assigned but no task shows"
+    // state without this bucket.
+    const overdueWindow: Prisma.TaskScheduleWhereInput = {
+      status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+      endTime: { lt: now }
+    }
+
+    // The stat cards report the whole filtered roster, so they are aggregate
+    // counts over the same filters: four queries, and no worker rows loaded.
+    const [total, onLeave, onTask, availableNow] = await Promise.all([
+      prisma.personnel.count({ where }),
+      prisma.personnel.count({ where: { AND: [where, { status: 'ON_LEAVE' }] } }),
+      prisma.personnel.count({
+        where: {
+          AND: [where, { status: 'ACTIVE' }, { taskSchedules: { some: onTaskWindow } }]
+        }
+      }),
+      prisma.personnel.count({
+        where: {
+          AND: [
+            where,
+            { status: 'ACTIVE' },
+            { taskSchedules: { none: onTaskWindow } },
+            { taskSchedules: { none: overdueWindow } }
+          ]
+        }
+      })
+    ])
+
+    const page = paginate
+      ? Math.min(requestedPage, Math.max(1, Math.ceil(total / limit)))
+      : 1
+    const skip = paginate ? (page - 1) * limit : undefined
+    const take = paginate ? limit : undefined
+
     const personnel = await prisma.personnel.findMany({
       where,
       include: {
@@ -50,50 +125,25 @@ export async function GET(request: NextRequest) {
           }
         }
       },
-      orderBy: { createdAt: 'desc' }
+      orderBy,
+      skip,
+      take
     })
 
-    const now = new Date()
     const personnelIds = personnel.map((p) => p.id)
 
-    // Fetch current/upcoming tasks for every worker in 2 queries total instead
-    // of 2 per worker — the previous N+1 pattern (1 + 2*N Prisma calls, all
-    // racing for this project's single pooled DB connection) timed out and
-    // 500'd once there were enough personnel rows to matter.
+    // Tasks are fetched for the rows on this page only: 3 queries total instead
+    // of 2 per worker, and nothing at all for workers who are not shown.
     const [currentTasks, overdueTasks, upcomingTasks] = personnelIds.length === 0
       ? [[], [], []]
       : await Promise.all([
           prisma.taskSchedule.findMany({
-            where: {
-              personnelId: { in: personnelIds },
-              // "On Task" = working right now, by two rules:
-              // - IN_PROGRESS (someone pressed Start): on task immediately,
-              //   even before the scheduled slot opens — starting work IS the
-              //   signal, so waiting for the clock would contradict the button.
-              // - SCHEDULED: only while its time window is actually open.
-              // A started task whose window has fully passed is excluded here
-              // on purpose — it lands in the overdue bucket instead, so an
-              // IN_PROGRESS task nobody completes can't show "On Task" forever
-              // (the bug this bucketing replaced).
-              OR: [
-                { status: 'IN_PROGRESS', endTime: { gte: now } },
-                { status: 'SCHEDULED', startTime: { lte: now }, endTime: { gte: now } }
-              ]
-            },
+            where: { personnelId: { in: personnelIds }, ...onTaskWindow },
             include: { report: { select: { id: true, ticketNumber: true, title: true } } },
             orderBy: { startTime: 'asc' }
           }),
-          // Missed tasks: still SCHEDULED/IN_PROGRESS but their window has
-              // already closed. Without this bucket they were invisible in the
-              // list ("—") while the schedule tab showed them — the assign
-              // dialog's default slot is today 08:00–10:00, so assigning after
-              // 10am produced exactly this "assigned but no task shows" state.
           prisma.taskSchedule.findMany({
-            where: {
-              personnelId: { in: personnelIds },
-              status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
-              endTime: { lt: now }
-            },
+            where: { personnelId: { in: personnelIds }, ...overdueWindow },
             include: { report: { select: { id: true, ticketNumber: true, title: true } } },
             orderBy: { endTime: 'desc' }
           }),
@@ -132,7 +182,18 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    return NextResponse.json({ personnel: JSON.parse(JSON.stringify(enriched)) })
+    const summary = { total, availableNow, onTask, onLeave }
+
+    return NextResponse.json({
+      personnel: JSON.parse(JSON.stringify(enriched)),
+      summary,
+      pagination: {
+        page,
+        limit: paginate ? limit : total,
+        total,
+        totalPages: paginate ? Math.max(1, Math.ceil(total / limit)) : 1
+      }
+    })
   } catch (error) {
     console.error('[Personnel API] GET error:', error)
     return NextResponse.json({ error: 'Failed to fetch personnel' }, { status: 500 })
