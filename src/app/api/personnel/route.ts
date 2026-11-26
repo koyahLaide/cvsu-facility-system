@@ -62,101 +62,73 @@ export async function GET(request: NextRequest) {
 
     const now = new Date()
 
-    // Two task windows define the stat cards. As plain Prisma filters they can
-    // drive both the aggregate counts and the page's own task queries.
-    const onTaskWindow: Prisma.TaskScheduleWhereInput = {
-      // "On Task" = working right now, by two rules:
-      // - IN_PROGRESS (someone pressed Start): on task immediately, even before
-      //   the scheduled slot opens, because starting work IS the signal and
-      //   waiting for the clock would contradict the button.
-      // - SCHEDULED: only while its time window is actually open.
-      // A started task whose window has fully passed is excluded here on
-      // purpose. It lands in the overdue bucket instead, so an IN_PROGRESS task
-      // nobody completes cannot show "On Task" forever.
+    // A task is live while its slot is open (a started one counts from the
+    // moment Start is pressed) and missed once the slot closes uncompleted.
+    const liveTask: Prisma.TaskScheduleWhereInput = {
       OR: [
         { status: 'IN_PROGRESS', endTime: { gte: now } },
         { status: 'SCHEDULED', startTime: { lte: now }, endTime: { gte: now } }
       ]
     }
-
-    // Missed tasks: still SCHEDULED/IN_PROGRESS but their window has already
-    // closed. The assign dialog's default slot is today 08:00-10:00, so
-    // assigning after 10am produces exactly this "assigned but no task shows"
-    // state without this bucket.
-    const overdueWindow: Prisma.TaskScheduleWhereInput = {
+    const missedTask: Prisma.TaskScheduleWhereInput = {
       status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
       endTime: { lt: now }
     }
+    const busyTask: Prisma.TaskScheduleWhereInput = { OR: [liveTask, missedTask] }
 
-    // The stat cards report the whole filtered roster, so they are aggregate
-    // counts over the same filters: four queries, and no worker rows loaded.
+    // The cards describe the whole filtered roster, so they are counts over the
+    // same `where` and no worker rows are loaded to produce them.
     const [total, onLeave, onTask, availableNow] = await Promise.all([
       prisma.personnel.count({ where }),
       prisma.personnel.count({ where: { AND: [where, { status: 'ON_LEAVE' }] } }),
       prisma.personnel.count({
-        where: {
-          AND: [where, { status: 'ACTIVE' }, { taskSchedules: { some: onTaskWindow } }]
-        }
+        where: { AND: [where, { status: 'ACTIVE' }, { taskSchedules: { some: liveTask } }] }
       }),
       prisma.personnel.count({
-        where: {
-          AND: [
-            where,
-            { status: 'ACTIVE' },
-            { taskSchedules: { none: onTaskWindow } },
-            { taskSchedules: { none: overdueWindow } }
-          ]
-        }
+        where: { AND: [where, { status: 'ACTIVE' }, { taskSchedules: { none: busyTask } }] }
       })
     ])
 
     const page = paginate
       ? Math.min(requestedPage, Math.max(1, Math.ceil(total / limit)))
       : 1
-    const skip = paginate ? (page - 1) * limit : undefined
-    const take = paginate ? limit : undefined
 
     const personnel = await prisma.personnel.findMany({
       where,
-      include: {
-        _count: {
-          select: {
-            assignments: { where: { status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } }
-          }
-        }
-      },
       orderBy,
-      skip,
-      take
+      skip: paginate ? (page - 1) * limit : undefined,
+      take: paginate ? limit : undefined
     })
 
+    // Only the workers on this page get their tasks, in three queries total.
     const personnelIds = personnel.map((p) => p.id)
-
-    // Tasks are fetched for the rows on this page only: 3 queries total instead
-    // of 2 per worker, and nothing at all for workers who are not shown.
+    const taskInclude: Prisma.TaskScheduleInclude = {
+      report: { select: { id: true, ticketNumber: true, title: true } }
+    }
     const [currentTasks, overdueTasks, upcomingTasks] = personnelIds.length === 0
       ? [[], [], []]
       : await Promise.all([
           prisma.taskSchedule.findMany({
-            where: { personnelId: { in: personnelIds }, ...onTaskWindow },
-            include: { report: { select: { id: true, ticketNumber: true, title: true } } },
+            where: { personnelId: { in: personnelIds }, ...liveTask },
+            include: taskInclude,
             orderBy: { startTime: 'asc' }
           }),
           prisma.taskSchedule.findMany({
-            where: { personnelId: { in: personnelIds }, ...overdueWindow },
-            include: { report: { select: { id: true, ticketNumber: true, title: true } } },
+            where: { personnelId: { in: personnelIds }, ...missedTask },
+            include: taskInclude,
             orderBy: { endTime: 'desc' }
           }),
           prisma.taskSchedule.findMany({
             where: {
               personnelId: { in: personnelIds },
-              startTime: { gt: now },
-              status: { in: ['SCHEDULED', 'IN_PROGRESS'] }
+              status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+              startTime: { gt: now }
             },
-            include: { report: { select: { id: true, ticketNumber: true, title: true } } },
+            include: taskInclude,
             orderBy: { startTime: 'asc' }
           })
         ])
+
 
     const currentTaskByPersonnel = new Map<string, (typeof currentTasks)[number]>()
     for (const task of currentTasks) {

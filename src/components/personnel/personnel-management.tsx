@@ -353,14 +353,12 @@ export function PersonnelManagement() {
   }
 
   // The counters describe the whole filtered roster, not the current page, so
-  // they come from the API. The local fallbacks only matter for an old response.
+  // they come from the API.
   const summary = data?.summary
-  const totalPersonnel = summary?.total ?? personnel.length
-  const availableNow =
-    summary?.availableNow ?? personnel.filter((p) => p.isAvailable && !p.overdueTask).length
-  const onTask =
-    summary?.onTask ?? personnel.filter((p) => p.status === 'ACTIVE' && !!p.currentTask).length
-  const onLeave = summary?.onLeave ?? personnel.filter((p) => p.status === 'ON_LEAVE').length
+  const totalPersonnel = summary?.total ?? 0
+  const availableNow = summary?.availableNow ?? 0
+  const onTask = summary?.onTask ?? 0
+  const onLeave = summary?.onLeave ?? 0
 
   const totalPages = Math.max(1, data?.pagination?.totalPages ?? 1)
   const currentPage = Math.min(data?.pagination?.page ?? page, totalPages)
